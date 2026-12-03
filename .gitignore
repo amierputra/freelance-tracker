@@ -1,10 +1,6 @@
-# Nuxt dev/build outputs
-.output
-.data
-.nuxt
-.nitro
-.cache
+# Build outputs
 dist
+/backend/bin
 
 # Node dependencies
 node_modules
@@ -17,14 +13,13 @@ logs
 .DS_Store
 .fleet
 .idea
+.vscode/*
+!.vscode/extensions.json
 
 # Local env files
 .env
 .env.*
 !.env.example
-
-# App data (generated invoice PDFs)
-/data
 
 # Design tool cache
 .impeccable

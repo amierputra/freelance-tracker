@@ -1,0 +1,376 @@
+<script setup lang="ts">
+import type { Invoice, Payment, ProjectDetail, ProjectStatus, TimeEntry } from '@/types/api'
+import { CircleCheck, Clock, Ellipsis, FileText, Lock, Pencil, Plus, Trash2, Wallet } from 'lucide-vue-next'
+import { computed, reactive, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import EmptyState from '@/components/EmptyState.vue'
+import Field from '@/components/Field.vue'
+import NativeSelect from '@/components/NativeSelect.vue'
+import PageHeader from '@/components/PageHeader.vue'
+import PageState from '@/components/PageState.vue'
+import PaymentForm from '@/components/PaymentForm.vue'
+import ProjectForm from '@/components/ProjectForm.vue'
+import StatusPill from '@/components/StatusPill.vue'
+import { Button } from '@/components/ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { Input } from '@/components/ui/input'
+import { useAction } from '@/composables/useAction'
+import { useApi } from '@/composables/useApi'
+import { useBadges } from '@/composables/useBadges'
+import { useConfirm } from '@/composables/useConfirm'
+import { usePaymentActions } from '@/composables/usePaymentActions'
+import { api } from '@/lib/api'
+import { daysBetween, formatDate, hours, invoiceTone, money, paymentTone, plural, projectStatus } from '@/lib/format'
+
+const route = useRoute()
+const router = useRouter()
+const confirm = useConfirm()
+const { badges } = useBadges()
+const id = computed(() => Number(route.params.id))
+const { data: project, error, refresh } = useApi<ProjectDetail>(() => `/projects/${id.value}`)
+const { busy: payBusy, markPaid, invoice } = usePaymentActions(refresh)
+const { busy, errors, run } = useAction()
+
+const statusOptions = Object.entries(projectStatus).map(([value, s]) => ({ value: value as ProjectStatus, label: s.label }))
+const today = computed(() => badges.value?.today ?? new Date().toLocaleDateString('en-CA'))
+
+const countdown = computed(() => {
+  const p = project.value
+  if (!p?.deadline)
+    return null
+  if (p.status === 'completed' || p.status === 'cancelled')
+    return { text: `Deadline was ${formatDate(p.deadline)}`, late: false }
+  const n = daysBetween(today.value, p.deadline)
+  if (n < 0)
+    return { text: `${plural(-n, 'day')} past deadline`, late: true }
+  return { text: n === 0 ? 'Due today' : `${plural(n, 'day')} left · ${formatDate(p.deadline)}`, late: false }
+})
+
+async function setStatus(status: ProjectStatus) {
+  if (await run('status', () => api<object>(`/projects/${id.value}`, { method: 'PATCH', body: { status } }), { success: `Status: ${projectStatus[status].label}` }))
+    refresh()
+}
+
+// --- Payments ---
+const paymentOpen = ref(false)
+const editing = ref<Payment | null>(null)
+const unscheduled = computed(() => project.value?.pricingType === 'fixed' ? Math.max(0, project.value.amount - project.value.totals.scheduled) : 0)
+
+function openPayment(p: Payment | null) {
+  editing.value = p
+  paymentOpen.value = true
+}
+
+async function setPaymentStatus(p: Payment, status: Payment['status']) {
+  if (await run(`s${p.id}`, () => api<object>(`/payments/${p.id}`, { method: 'PATCH', body: { status } })))
+    refresh()
+}
+
+async function deletePayment(p: Payment) {
+  const billed = project.value?.timeEntries.some(t => t.paymentId === p.id)
+  const ok = await confirm({
+    title: `Delete ${p.label}?`,
+    description: [p.invoiceId && 'Invoices already generated from it are kept.', billed && 'Time entries billed to it become unbilled again.'].filter(Boolean).join(' ') || undefined,
+    confirmLabel: 'Delete payment',
+  })
+  if (ok && await run(`d${p.id}`, () => api(`/payments/${p.id}`, { method: 'DELETE' }).then(() => true), { success: 'Payment deleted' }))
+    refresh()
+}
+
+// --- Project actions ---
+const editOpen = ref(false)
+
+async function invoiceWholeProject() {
+  const p = project.value!
+  const inv = await run('invFull', () => api<Invoice>('/invoices', {
+    method: 'POST',
+    body: { projectId: p.id, lineItems: [{ description: p.title, amount: p.pricingType === 'fixed' ? p.amount : p.totals.owed }] },
+  }))
+  if (inv)
+    router.push(`/invoices/${inv.id}`)
+}
+
+async function deleteProject() {
+  const p = project.value!
+  const ok = await confirm({
+    title: `Delete ${p.title}?`,
+    description: 'This also deletes its payments, time entries and invoices. It cannot be undone.',
+    confirmLabel: 'Delete project',
+  })
+  if (ok && await run('delete', () => api(`/projects/${p.id}`, { method: 'DELETE' }).then(() => true), { success: 'Project deleted' }))
+    router.push('/projects')
+}
+
+// --- Time ---
+const entry = reactive({ date: '', hours: 1 as number, custom: '', description: '' })
+const CHIPS = [0.5, 1, 2, 4]
+const unbilled = computed(() => project.value?.timeEntries.filter(t => !t.paymentId) ?? [])
+
+async function logTime() {
+  const h = entry.custom ? Number(entry.custom) : entry.hours
+  if (!(h > 0 && h <= 24)) {
+    errors.value = { hours: 'Enter between 0 and 24 hours' }
+    return
+  }
+  const saved = await run('time', () => api<TimeEntry>('/time-entries', {
+    method: 'POST',
+    body: { projectId: id.value, date: entry.date || today.value, hours: h, description: entry.description },
+  }), { success: `${hours(h)} logged` })
+  if (saved) {
+    entry.custom = ''
+    entry.description = ''
+    refresh()
+  }
+}
+
+async function deleteEntry(t: TimeEntry) {
+  if (await run(`t${t.id}`, () => api(`/time-entries/${t.id}`, { method: 'DELETE' }).then(() => true), { success: 'Entry deleted' }))
+    refresh()
+}
+
+async function billTime() {
+  const p = await run('bill', () => api<Payment>(`/projects/${id.value}/bill-time`, { method: 'POST', body: {} }), { success: 'Unbilled time added as a payment' })
+  if (p)
+    refresh()
+}
+</script>
+
+<template>
+  <PageState :ready="!!project" :error="error" @retry="refresh">
+    <div v-if="project">
+      <PageHeader :title="project.title" :back="{ to: '/projects', label: 'Projects' }">
+        <template #description>
+          <RouterLink :to="`/clients/${project.client.id}`" class="hover:text-foreground hover:underline">
+            {{ project.client.name }}
+          </RouterLink>
+          · {{ project.pricingType === 'hourly' ? `${money(project.amount)} / h` : `Fixed ${money(project.amount)}` }}
+          <template v-if="countdown">
+            · <span :class="countdown.late && 'font-medium text-overdue'">{{ countdown.text }}</span>
+          </template>
+        </template>
+        <template #actions>
+          <div class="w-36">
+            <NativeSelect :model-value="project.status" :options="statusOptions" aria-label="Project status" :disabled="busy === 'status'" @update:model-value="(v) => v && setStatus(v)" />
+          </div>
+          <Button variant="outline" @click="editOpen = true">
+            <Pencil />Edit
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger as-child>
+              <Button variant="ghost" size="icon" aria-label="More actions">
+                <Ellipsis />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem @select="invoiceWholeProject">
+                <FileText />Invoice full project
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem variant="destructive" @select="deleteProject">
+                <Trash2 />Delete project
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </template>
+      </PageHeader>
+
+      <p v-if="project.description" class="-mt-3 mb-6 max-w-2xl text-sm whitespace-pre-line text-muted-foreground">
+        {{ project.description }}
+      </p>
+
+      <!-- Totals strip -->
+      <section class="card mb-6 grid grid-cols-3 divide-x" aria-label="Totals">
+        <div class="px-4 py-3">
+          <p class="eyebrow">
+            Scheduled
+          </p>
+          <p class="mt-0.5 text-lg font-semibold tracking-[-0.02em] tabular-nums sm:text-xl">
+            {{ money(project.totals.scheduled) }}
+          </p>
+        </div>
+        <div class="px-4 py-3">
+          <p class="eyebrow">
+            Paid
+          </p>
+          <p class="mt-0.5 text-lg font-semibold tracking-[-0.02em] text-paid tabular-nums sm:text-xl">
+            {{ money(project.totals.paid) }}
+          </p>
+        </div>
+        <div class="px-4 py-3">
+          <p class="eyebrow">
+            Owed
+          </p>
+          <p class="mt-0.5 text-lg font-semibold tracking-[-0.02em] tabular-nums sm:text-xl">
+            {{ money(project.totals.owed) }}
+          </p>
+        </div>
+      </section>
+
+      <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div class="grid min-w-0 content-start gap-6">
+          <!-- Payment schedule -->
+          <section class="card overflow-hidden" aria-labelledby="pay-h">
+            <div class="flex items-center justify-between gap-3 border-b px-4 py-2.5">
+              <h2 id="pay-h" class="font-semibold">
+                Payment schedule
+              </h2>
+              <Button v-if="project.payments.length" size="sm" variant="outline" @click="openPayment(null)">
+                <Plus />Add payment
+              </Button>
+            </div>
+            <EmptyState v-if="!project.payments.length" :icon="Wallet" title="No payments scheduled" description="Add the deposit, milestones and final payment you expect from this project.">
+              <Button @click="openPayment(null)">
+                <Plus />Add payment
+              </Button>
+            </EmptyState>
+            <ul v-else class="divide-y">
+              <li v-for="p in project.payments" :key="p.id" class="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 sm:flex-nowrap">
+                <div class="min-w-0 flex-1">
+                  <p class="truncate text-sm font-medium" :class="p.status === 'paid' && 'text-muted-foreground'">
+                    {{ p.label }}
+                  </p>
+                  <p class="text-[13px]" :class="p.overdue ? 'font-medium text-overdue' : 'text-muted-foreground'">
+                    {{ p.status === 'paid' ? `Paid ${formatDate(p.paidDate)}` : p.dueDate ? `Due ${formatDate(p.dueDate)}` : 'No due date' }}
+                  </p>
+                </div>
+                <StatusPill v-bind="paymentTone(p)" />
+                <span class="w-28 text-right text-sm font-semibold tabular-nums">{{ money(p.amount) }}</span>
+                <div class="row-actions flex items-center justify-end gap-1 sm:w-64">
+                  <Button v-if="p.status !== 'paid'" size="sm" variant="ghost" :disabled="payBusy === `paid${p.id}`" @click="markPaid(p)">
+                    <CircleCheck />Mark paid
+                  </Button>
+                  <Button size="sm" variant="ghost" :disabled="payBusy === `inv${p.id}`" @click="invoice(p)">
+                    <FileText />{{ p.invoiceId ? 'Open invoice' : 'Invoice' }}
+                  </Button>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger as-child>
+                      <Button variant="ghost" size="icon-sm" :aria-label="`More actions for ${p.label}`">
+                        <Ellipsis />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem @select="openPayment(p)">
+                        <Pencil />Edit payment
+                      </DropdownMenuItem>
+                      <DropdownMenuItem v-if="p.status === 'paid'" @select="setPaymentStatus(p, 'pending')">
+                        Mark unpaid
+                      </DropdownMenuItem>
+                      <DropdownMenuItem v-if="p.status === 'pending'" @select="setPaymentStatus(p, 'sent')">
+                        Mark sent
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem variant="destructive" @select="deletePayment(p)">
+                        <Trash2 />Delete payment
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+              </li>
+            </ul>
+            <button v-if="unscheduled > 0 && project.payments.length" type="button" class="w-full border-t px-4 py-2.5 text-left text-[13px] text-muted-foreground hover:bg-hover" @click="openPayment(null)">
+              {{ money(unscheduled) }} of the project price isn't scheduled yet. <span class="link">Add a payment</span>
+            </button>
+          </section>
+
+          <!-- Time tracking (hourly projects) -->
+          <section v-if="project.pricingType === 'hourly'" class="card overflow-hidden" aria-labelledby="time-h">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-2.5">
+              <h2 id="time-h" class="font-semibold">
+                Time
+                <span class="ml-1 text-sm font-normal text-muted-foreground tabular-nums">{{ hours(project.totals.hoursLogged) }} logged · {{ hours(project.totals.unbilledHours) }} unbilled</span>
+              </h2>
+              <Button v-if="project.totals.unbilledHours > 0" size="sm" :disabled="busy === 'bill'" @click="billTime">
+                Bill unbilled time ({{ money(project.totals.unbilledAmount) }})
+              </Button>
+            </div>
+
+            <form class="grid gap-3 border-b bg-muted/30 px-4 py-3" novalidate @submit.prevent="logTime">
+              <div class="flex flex-wrap items-end gap-3">
+                <Field v-slot="f" label="Date" :error="errors.date">
+                  <Input :id="f.id" v-model="entry.date" type="date" :placeholder="today" class="w-40" />
+                </Field>
+                <fieldset class="grid gap-1.5">
+                  <legend class="mb-1.5 text-sm font-medium">
+                    Hours
+                  </legend>
+                  <div class="flex flex-wrap gap-1.5">
+                    <button
+                      v-for="c in CHIPS"
+                      :key="c"
+                      type="button"
+                      class="h-9 min-w-11 rounded-md border px-3 text-sm tabular-nums transition-colors pointer-coarse:h-11"
+                      :class="!entry.custom && entry.hours === c ? 'border-foreground bg-primary text-primary-foreground' : 'bg-card hover:bg-accent'"
+                      :aria-pressed="!entry.custom && entry.hours === c"
+                      @click="entry.hours = c; entry.custom = ''"
+                    >
+                      {{ c }}
+                    </button>
+                    <Input v-model="entry.custom" type="number" step="0.25" min="0" max="24" inputmode="decimal" placeholder="Other" aria-label="Custom hours" class="w-20" />
+                  </div>
+                </fieldset>
+              </div>
+              <div class="flex gap-2">
+                <Input v-model="entry.description" placeholder="What did you work on? (optional)" aria-label="Note" />
+                <Button type="submit" :disabled="busy === 'time'">
+                  <Clock />Log
+                </Button>
+              </div>
+              <p v-if="errors.hours" class="text-[13px] text-overdue">
+                {{ errors.hours }}
+              </p>
+            </form>
+
+            <ul v-if="project.timeEntries.length" class="divide-y">
+              <li v-for="t in project.timeEntries" :key="t.id" class="flex items-center gap-3 px-4 py-2" :class="{ 'text-muted-foreground': t.paymentId }">
+                <span class="w-24 shrink-0 text-[13px] text-muted-foreground">{{ formatDate(t.date, { year: false, weekday: true }) }}</span>
+                <span class="min-w-0 flex-1 truncate text-sm">{{ t.description || '—' }}</span>
+                <span class="text-sm font-medium tabular-nums">{{ hours(t.hours) }}</span>
+                <span v-if="t.paymentId" class="flex size-8 items-center justify-center" title="Billed, locked">
+                  <Lock class="size-3.5" aria-label="Billed" />
+                </span>
+                <Button v-else variant="ghost" size="icon-sm" class="row-actions" :aria-label="`Delete ${hours(t.hours)} entry`" @click="deleteEntry(t)">
+                  <Trash2 />
+                </Button>
+              </li>
+            </ul>
+            <p v-else class="px-4 py-6 text-sm text-muted-foreground">
+              No time logged yet. Pick the hours above and press Log.
+            </p>
+            <p v-if="unbilled.length && project.timeEntries.length > unbilled.length" class="border-t px-4 py-2 text-[13px] text-muted-foreground">
+              Locked entries are already billed.
+            </p>
+          </section>
+        </div>
+
+        <!-- Invoices -->
+        <aside class="grid content-start gap-6">
+          <section class="card overflow-hidden" aria-labelledby="inv-h">
+            <h2 id="inv-h" class="border-b px-4 py-2.5 font-semibold">
+              Invoices
+            </h2>
+            <ul v-if="project.invoices.length" class="divide-y">
+              <li v-for="i in project.invoices" :key="i.id">
+                <RouterLink :to="`/invoices/${i.id}`" class="flex items-center gap-3 px-4 py-2.5 hover:bg-hover" :class="i.overdue && 'bg-overdue/5'">
+                  <span class="min-w-0 flex-1">
+                    <span class="block font-mono text-[13px]">{{ i.invoiceNumber }}</span>
+                    <span class="block text-[13px] text-muted-foreground">{{ formatDate(i.issueDate) }}</span>
+                  </span>
+                  <span class="text-right">
+                    <span class="block text-sm font-medium tabular-nums">{{ money(i.total) }}</span>
+                    <StatusPill v-bind="invoiceTone(i)" class="mt-0.5" />
+                  </span>
+                </RouterLink>
+              </li>
+            </ul>
+            <p v-else class="px-4 py-6 text-sm text-muted-foreground">
+              No invoices yet. Use <strong class="font-medium text-foreground">Invoice</strong> on a payment to create one.
+            </p>
+          </section>
+        </aside>
+      </div>
+
+      <PaymentForm v-model:open="paymentOpen" :project-id="project.id" :payment="editing" :suggested-amount="unscheduled" @saved="refresh" />
+      <ProjectForm v-model:open="editOpen" :project="project" @saved="refresh" />
+    </div>
+  </PageState>
+</template>

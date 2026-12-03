@@ -1,59 +1,75 @@
 # Freelance Tracker
 
-Personal tool for a solo freelancer to track clients, projects, payments and invoices. Single login, MYR currency, invoices generated as PDF.
+Track clients, projects, payments, time and invoices as a solo freelancer.
+Each account's books are kept separate. Amounts are in MYR, and invoices are made as PDFs.
 
-Built with Nuxt 4, Nuxt UI v4, Tailwind v4 and MySQL (Drizzle ORM + mysql2).
+- **Backend:** Go (`backend/`). Uses the standard library `net/http`, pgx, and gopdf.
+- **Database:** Postgres. Migrations run automatically when the server starts.
+- **Frontend:** Vue 3 + Vite + TypeScript + Tailwind v4 + shadcn-vue (`frontend/`).
+- **API contract:** `docs/API.md`. Both sides build against it.
+
+## Requirements
+
+- Go 1.27+
+- Node 20+
+- Postgres 15+
 
 ## Setup
 
 ```bash
-npm install
-cp .env.example .env
+createdb freelance_tracker
+createdb freelance_tracker_test   # only needed for tests
+
+cp backend/.env.example backend/.env   # set DATABASE_URL
+cd frontend && npm install
 ```
-
-Set `NUXT_SESSION_PASSWORD` in `.env` to a random string of at least 32 characters:
-
-```bash
-openssl rand -base64 32
-```
-
-Create a MySQL database (locally via DBngin) and set `DATABASE_URL` in `.env`:
-
-```bash
-/Users/Shared/DBngin/mysql/8.0.33/bin/mysql -uroot -h127.0.0.1 -e "create database freelance_tracker"
-# DATABASE_URL=mysql://root@127.0.0.1:3306/freelance_tracker
-```
-
-Tables are created automatically on server start (pending migrations run on boot).
 
 ## Development
 
+Run each in its own terminal:
+
 ```bash
-npm run dev
+cd backend && go run ./cmd/server     # API on :8080
+cd frontend && npm run dev            # app on :5173, proxies /api to :8080
 ```
 
-Open `http://localhost:3000`. On first run you'll create your login on the setup page, then an onboarding checklist appears on the dashboard.
+Then open http://localhost:5173 and sign up.
+
+For sample data, run `cd backend && go run ./cmd/seed`, then log in as
+`demo@example.com` / `password123`. Running the seed again resets the demo account.
 
 ## Checks
 
 ```bash
-npm run lint
-npm run typecheck
+cd backend
+gofmt -l . && go vet ./...
+TEST_DATABASE_URL='postgres://localhost:5432/freelance_tracker_test?sslmode=disable' go test -p 1 ./...
+
+cd frontend
+npm run lint && npm test && npm run build
 ```
 
-## Database changes
+## Configuration (backend env)
 
-Edit `server/database/schema.ts`, then generate a migration. It applies on next server start:
-
-```bash
-npx drizzle-kit generate
-```
+| Var | Default | |
+|---|---|---|
+| `DATABASE_URL` | (required) | Postgres DSN |
+| `PORT` | `8080` | |
+| `APP_TZ` | `Asia/Kuala_Lumpur` | Decides what "today" is for overdue checks and reports |
+| `COOKIE_SECURE` | `false` | Set `true` behind HTTPS |
+| `TRUST_PROXY` | off | Set `1` to use `X-Forwarded-For` for the login rate limit |
+| `STATIC_DIR` | `../frontend/dist` | Built frontend, served with SPA fallback |
 
 ## Production
 
 ```bash
-npm run build
-npm run preview
+cd frontend && npm ci && npm run build
+cd ../backend && go build -o bin/server ./cmd/server
+DATABASE_URL=... COOKIE_SECURE=true STATIC_DIR=../frontend/dist ./bin/server
 ```
 
-Set `DATABASE_URL` (and `NUXT_SESSION_PASSWORD`) as environment variables. On Hostinger, create the database in hPanel and use host `127.0.0.1`. Start the server from the project root so `server/database/migrations` and `data/` resolve. The server needs a writable `data/` directory for invoice PDFs.
+The single binary serves both the API and the built app. It writes nothing to disk, because invoice PDFs are made on request.
+
+## Contributing
+
+See `CONTRIBUTING.md` for the branching rules and the checks to run before merging.
