@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import type { InvoiceSummary } from '@/types/api'
 import { refDebounced } from '@vueuse/core'
-import { FileText, Search } from 'lucide-vue-next'
+import { FileText, Plus, Search } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import EmptyState from '@/components/EmptyState.vue'
+import InvoiceForm from '@/components/InvoiceForm.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import PageState from '@/components/PageState.vue'
 import StatusPill from '@/components/StatusPill.vue'
@@ -39,16 +40,20 @@ const path = computed(() => {
   return `/invoices?${p}`
 })
 const { data, error, refresh } = useApi<InvoiceSummary[]>(path)
+const creating = ref(false)
 const total = computed(() => (data.value ?? []).reduce((s, i) => s + i.total, 0))
 </script>
 
 <template>
   <div>
-    <PageHeader title="Invoices" description="Generated from project payments. Preview, send and track them here.">
+    <PageHeader title="Invoices" description="Bill a payment or any work on a project. Preview, send and track them here.">
       <template #actions>
         <span v-if="data?.length" class="text-sm text-muted-foreground tabular-nums">
           {{ data.length }} · <span class="font-semibold text-foreground">{{ money(total) }}</span>
         </span>
+        <Button @click="creating = true">
+          <Plus />New invoice
+        </Button>
       </template>
     </PageHeader>
 
@@ -71,11 +76,9 @@ const total = computed(() => (data.value ?? []).reduce((s, i) => s + i.total, 0)
     <PageState :ready="!!data" :error="error" @retry="refresh">
       <div v-if="data && !data.length" class="card">
         <EmptyState v-if="q || tab !== 'all'" :icon="Search" title="No invoices match" description="Try another search or filter." />
-        <EmptyState v-else :icon="FileText" title="No invoices yet" description="Invoices are generated from a project's payments, so nothing is typed twice.">
-          <Button as-child>
-            <RouterLink to="/payments">
-              Pick a payment to invoice
-            </RouterLink>
+        <EmptyState v-else :icon="FileText" title="No invoices yet" description="Bill a payment you already set up, or any work on a project.">
+          <Button @click="creating = true">
+            <Plus />New invoice
           </Button>
         </EmptyState>
       </div>
@@ -123,5 +126,7 @@ const total = computed(() => (data.value ?? []).reduce((s, i) => s + i.total, 0)
         </table>
       </div>
     </PageState>
+
+    <InvoiceForm v-model:open="creating" />
   </div>
 </template>
