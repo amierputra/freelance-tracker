@@ -43,7 +43,11 @@ const summary = computed(() => props.buckets.map(b => `${b.label}: ${b.values.ma
       </div>
     </div>
     <div class="mt-2 flex gap-1.5 sm:gap-2" aria-hidden="true">
-      <span v-for="b in buckets" :key="b.label" class="flex-1 truncate text-center text-xs text-muted-foreground">{{ b.label }}</span>
+      <span v-for="b in buckets" :key="b.label" class="flex-1 truncate text-center text-xs text-muted-foreground">
+        <!-- 12 labels don't fit a phone: first letter only -->
+        <template v-if="buckets.length > 8"><span class="sm:hidden">{{ b.label.slice(0, 1) }}</span><span class="max-sm:hidden">{{ b.label }}</span></template>
+        <template v-else>{{ b.label }}</template>
+      </span>
     </div>
     <figcaption v-if="series.length > 1" class="mt-3 flex gap-4 text-xs text-muted-foreground">
       <span v-for="(s, i) in series" :key="s" class="inline-flex items-center gap-1.5">
