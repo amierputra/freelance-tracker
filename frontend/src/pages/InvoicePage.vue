@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Invoice, InvoiceStatus } from '@/types/api'
-import { Check, Download, Ellipsis, Plus, Share2, Trash2 } from 'lucide-vue-next'
+import { Check, Download, Ellipsis, ExternalLink, FileText, Plus, Share2, Trash2 } from 'lucide-vue-next'
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
+import { isDesktop } from '@/composables/ui'
 import { useAction } from '@/composables/useAction'
 import { useApi } from '@/composables/useApi'
 import { useConfirm } from '@/composables/useConfirm'
@@ -139,8 +140,22 @@ async function share() {
       </PageHeader>
 
       <div class="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(20rem,1fr)]">
-        <!-- PDF preview -->
-        <div class="card order-2 overflow-hidden bg-muted lg:order-1">
+        <!-- PDF preview; phone browsers can't show a PDF in an iframe, so they open it in the native viewer -->
+        <a
+          v-if="!isDesktop"
+          :href="`/api/invoices/${invoice.id}/pdf`"
+          target="_blank"
+          rel="noopener"
+          class="card order-2 flex items-center gap-3 p-4 active:bg-hover"
+        >
+          <span class="grid size-10 shrink-0 place-items-center rounded-md bg-muted"><FileText class="size-5" aria-hidden="true" /></span>
+          <span class="min-w-0 flex-1">
+            <span class="block font-medium">View PDF</span>
+            <span class="block text-[13px] text-muted-foreground">Opens {{ invoice.invoiceNumber }}.pdf</span>
+          </span>
+          <ExternalLink class="size-4 text-muted-foreground" aria-hidden="true" />
+        </a>
+        <div v-else class="card order-2 overflow-hidden bg-muted lg:order-1">
           <iframe
             :key="version"
             :src="`/api/invoices/${invoice.id}/pdf#view=FitH`"

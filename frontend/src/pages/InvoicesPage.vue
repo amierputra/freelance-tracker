@@ -82,49 +82,69 @@ const total = computed(() => (data.value ?? []).reduce((s, i) => s + i.total, 0)
           </Button>
         </EmptyState>
       </div>
-      <div v-else-if="data" class="card overflow-hidden">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>Number</th>
-              <th>Client</th>
-              <th class="hidden md:table-cell">
-                Issued
-              </th>
-              <th class="hidden sm:table-cell">
-                Due
-              </th>
-              <th class="text-right!">
-                Total
-              </th>
-              <th>Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="i in data" :key="i.id" class="cursor-pointer" :class="i.overdue && 'bg-overdue/5 hover:bg-overdue/8'" @click="router.push(`/invoices/${i.id}`)">
-              <td>
-                <RouterLink :to="`/invoices/${i.id}`" class="font-mono text-[13px] font-medium" @click.stop>
-                  {{ i.invoiceNumber }}
-                </RouterLink>
-              </td>
-              <td class="max-w-0 w-1/3">
-                <span class="block truncate">{{ i.clientName }}</span>
-                <span class="block truncate text-[13px] text-muted-foreground">{{ i.projectTitle }}</span>
-              </td>
-              <td class="hidden whitespace-nowrap text-muted-foreground md:table-cell">
-                {{ formatDate(i.issueDate) }}
-              </td>
-              <td class="hidden whitespace-nowrap sm:table-cell" :class="i.overdue ? 'font-medium text-overdue' : 'text-muted-foreground'">
-                {{ formatDate(i.dueDate) }}
-              </td>
-              <td class="num font-medium">
-                {{ money(i.total) }}
-              </td>
-              <td><StatusPill v-bind="invoiceTone(i)" /></td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <template v-else-if="data">
+        <div class="card hidden overflow-hidden md:block">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Number</th>
+                <th>Client</th>
+                <th class="hidden md:table-cell">
+                  Issued
+                </th>
+                <th class="hidden sm:table-cell">
+                  Due
+                </th>
+                <th class="text-right!">
+                  Total
+                </th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="i in data" :key="i.id" class="cursor-pointer" :class="i.overdue && 'bg-overdue/5 hover:bg-overdue/8'" @click="router.push(`/invoices/${i.id}`)">
+                <td>
+                  <RouterLink :to="`/invoices/${i.id}`" class="font-mono text-[13px] font-medium" @click.stop>
+                    {{ i.invoiceNumber }}
+                  </RouterLink>
+                </td>
+                <td class="max-w-0 w-1/3">
+                  <span class="block truncate">{{ i.clientName }}</span>
+                  <span class="block truncate text-[13px] text-muted-foreground">{{ i.projectTitle }}</span>
+                </td>
+                <td class="hidden whitespace-nowrap text-muted-foreground md:table-cell">
+                  {{ formatDate(i.issueDate) }}
+                </td>
+                <td class="hidden whitespace-nowrap sm:table-cell" :class="i.overdue ? 'font-medium text-overdue' : 'text-muted-foreground'">
+                  {{ formatDate(i.dueDate) }}
+                </td>
+                <td class="num font-medium">
+                  {{ money(i.total) }}
+                </td>
+                <td><StatusPill v-bind="invoiceTone(i)" /></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Phone cards -->
+        <ul class="grid gap-2 md:hidden">
+          <li v-for="i in data" :key="i.id">
+            <RouterLink :to="`/invoices/${i.id}`" class="card block p-4 active:bg-hover" :class="i.overdue && 'border-overdue/30 bg-overdue/5'">
+              <div class="flex items-start justify-between gap-3">
+                <span class="font-mono text-[13px] font-medium">{{ i.invoiceNumber }}</span>
+                <span class="font-semibold tabular-nums">{{ money(i.total) }}</span>
+              </div>
+              <span class="mt-1 block truncate">{{ i.clientName }}</span>
+              <span class="block truncate text-[13px] text-muted-foreground">{{ i.projectTitle }}</span>
+              <div class="mt-2 flex items-center gap-2">
+                <StatusPill v-bind="invoiceTone(i)" />
+                <span v-if="i.dueDate" class="text-[13px]" :class="i.overdue ? 'font-medium text-overdue' : 'text-muted-foreground'">Due {{ formatDate(i.dueDate) }}</span>
+              </div>
+            </RouterLink>
+          </li>
+        </ul>
+      </template>
     </PageState>
 
     <InvoiceForm v-model:open="creating" />
