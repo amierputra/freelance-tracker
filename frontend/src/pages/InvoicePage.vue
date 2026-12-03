@@ -1,0 +1,280 @@
+<script setup lang="ts">
+import type { Invoice, InvoiceStatus } from '@/types/api'
+import { Check, Download, Ellipsis, Plus, Share2, Trash2 } from 'lucide-vue-next'
+import { computed, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { toast } from 'vue-sonner'
+import Field from '@/components/Field.vue'
+import MoneyInput from '@/components/MoneyInput.vue'
+import PageHeader from '@/components/PageHeader.vue'
+import PageState from '@/components/PageState.vue'
+import StatusPill from '@/components/StatusPill.vue'
+import { Button } from '@/components/ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { useAction } from '@/composables/useAction'
+import { useApi } from '@/composables/useApi'
+import { useConfirm } from '@/composables/useConfirm'
+import { api, errorMessage } from '@/lib/api'
+import { formatDate, invoiceTone, money } from '@/lib/format'
+
+const route = useRoute()
+const router = useRouter()
+const confirm = useConfirm()
+const id = computed(() => Number(route.params.id))
+const { data: invoice, error, refresh } = useApi<Invoice>(() => `/invoices/${id.value}`)
+const { busy, errors, run } = useAction()
+const version = ref(0) // bumps the iframe src so the preview re-renders after edits
+
+const STEPS: { status: InvoiceStatus, label: string }[] = [
+  { status: 'draft', label: 'Draft' },
+  { status: 'sent', label: 'Sent' },
+  { status: 'paid', label: 'Paid' },
+]
+const stepIndex = computed(() => STEPS.findIndex(s => s.status === invoice.value?.status))
+
+const form = reactive({ issueDate: '', dueDate: '', notes: '', lineItems: [] as { description: string, amount: number }[] })
+watch(invoice, (inv) => {
+  if (!inv)
+    return
+  Object.assign(form, { issueDate: inv.issueDate, dueDate: inv.dueDate ?? '', notes: inv.notes, lineItems: inv.lineItems.map(l => ({ ...l })) })
+}, { immediate: true })
+const formTotal = computed(() => form.lineItems.reduce((s, l) => s + (Number(l.amount) || 0), 0))
+const dirty = computed(() => {
+  const inv = invoice.value
+  return !!inv && JSON.stringify({ i: form.issueDate, d: form.dueDate || null, n: form.notes, l: form.lineItems }) !== JSON.stringify({ i: inv.issueDate, d: inv.dueDate, n: inv.notes, l: inv.lineItems.map(l => ({ description: l.description, amount: l.amount })) })
+})
+
+async function save() {
+  const inv = await run('save', () => api<Invoice>(`/invoices/${id.value}`, {
+    method: 'PATCH',
+    body: { issueDate: form.issueDate, dueDate: form.dueDate || null, notes: form.notes, lineItems: form.lineItems },
+  }), { success: 'Invoice saved' })
+  if (!inv)
+    return false
+  invoice.value = inv
+  version.value++
+  return true
+}
+
+async function setStatus(status: InvoiceStatus) {
+  // Don't send an invoice with unsaved or invalid edits.
+  if (dirty.value && invoice.value?.status === 'draft' && !(await save()))
+    return
+  const inv = await run(status, () => api<Invoice>(`/invoices/${id.value}`, { method: 'PATCH', body: { status } }), {
+    success: status === 'paid' ? 'Marked paid' : status === 'sent' ? 'Marked sent' : 'Moved back to draft',
+  })
+  if (inv) {
+    invoice.value = inv
+    version.value++
+  }
+}
+
+async function remove() {
+  const ok = await confirm({
+    title: `Delete ${invoice.value?.invoiceNumber}?`,
+    description: 'The linked payment is kept. The invoice number is not reused.',
+    confirmLabel: 'Delete invoice',
+  })
+  if (ok && await run('delete', () => api(`/invoices/${id.value}`, { method: 'DELETE' }).then(() => true), { success: 'Invoice deleted' }))
+    router.push('/invoices')
+}
+
+const canShare = typeof navigator !== 'undefined' && 'share' in navigator
+async function share() {
+  const inv = invoice.value!
+  try {
+    const res = await fetch(`/api/invoices/${inv.id}/pdf`, { credentials: 'same-origin' })
+    if (!res.ok)
+      throw new Error(`Could not load the PDF (${res.status})`)
+    const file = new File([await res.blob()], `${inv.invoiceNumber}.pdf`, { type: 'application/pdf' })
+    const text = `Invoice ${inv.invoiceNumber} for ${money(inv.total)}`
+    await navigator.share(navigator.canShare?.({ files: [file] }) ? { files: [file], title: inv.invoiceNumber, text } : { title: inv.invoiceNumber, text })
+  }
+  catch (e) {
+    if ((e as Error).name !== 'AbortError')
+      toast.error(errorMessage(e))
+  }
+}
+</script>
+
+<template>
+  <PageState :ready="!!invoice" :error="error" @retry="refresh">
+    <div v-if="invoice">
+      <PageHeader :title="invoice.invoiceNumber" mono :back="{ to: '/invoices', label: 'Invoices' }">
+        <template #description>
+          <RouterLink :to="`/clients/${invoice.clientId}`" class="hover:text-foreground hover:underline">
+            {{ invoice.clientName }}
+          </RouterLink>
+          ·
+          <RouterLink :to="`/projects/${invoice.projectId}`" class="hover:text-foreground hover:underline">
+            {{ invoice.projectTitle }}
+          </RouterLink>
+        </template>
+        <template #actions>
+          <Button variant="outline" as-child>
+            <a :href="`/api/invoices/${invoice.id}/pdf?download=1`" :download="`${invoice.invoiceNumber}.pdf`"><Download />Download</a>
+          </Button>
+          <Button v-if="canShare" variant="outline" @click="share">
+            <Share2 />Share
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger as-child>
+              <Button variant="ghost" size="icon" aria-label="More actions">
+                <Ellipsis />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem v-if="invoice.status !== 'draft'" @select="setStatus('draft')">
+                Move back to draft
+              </DropdownMenuItem>
+              <DropdownMenuSeparator v-if="invoice.status !== 'draft'" />
+              <DropdownMenuItem variant="destructive" @select="remove">
+                <Trash2 />Delete invoice
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </template>
+      </PageHeader>
+
+      <div class="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(20rem,1fr)]">
+        <!-- PDF preview -->
+        <div class="card order-2 overflow-hidden bg-muted lg:order-1">
+          <iframe
+            :key="version"
+            :src="`/api/invoices/${invoice.id}/pdf#view=FitH`"
+            :title="`PDF preview of ${invoice.invoiceNumber}`"
+            class="block h-[70dvh] w-full lg:h-[calc(100dvh-11rem)]"
+          />
+        </div>
+
+        <!-- Side panel -->
+        <aside class="order-1 grid content-start gap-4 lg:order-2">
+          <section class="card p-4" aria-label="Status">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <p class="eyebrow">
+                  Total
+                </p>
+                <p class="amount-lg">
+                  {{ money(invoice.total) }}
+                </p>
+              </div>
+              <StatusPill v-bind="invoiceTone(invoice)" />
+            </div>
+
+            <ol class="mt-4 flex items-center" aria-label="Invoice progress">
+              <li v-for="(s, i) in STEPS" :key="s.status" class="flex flex-1 items-center last:flex-none" :aria-current="i === stepIndex ? 'step' : undefined">
+                <span class="flex items-center gap-1.5 text-[13px]" :class="i <= stepIndex ? 'font-medium' : 'text-muted-foreground'">
+                  <span
+                    class="grid size-5 place-items-center rounded-full border text-[11px]"
+                    :class="i < stepIndex || (i === stepIndex && s.status === 'paid') ? 'border-transparent bg-cobalt text-white' : i === stepIndex ? 'border-cobalt text-cobalt' : ''"
+                  >
+                    <Check v-if="i < stepIndex || (i === stepIndex && s.status === 'paid')" class="size-3" aria-hidden="true" />
+                    <template v-else>{{ i + 1 }}</template>
+                  </span>
+                  {{ s.label }}
+                </span>
+                <span v-if="i < STEPS.length - 1" class="mx-2 h-px flex-1" :class="i < stepIndex ? 'bg-cobalt' : 'bg-border'" aria-hidden="true" />
+              </li>
+            </ol>
+
+            <p v-if="invoice.overdue" class="mt-3 text-[13px] font-medium text-overdue">
+              Payment was due {{ formatDate(invoice.dueDate) }}.
+            </p>
+
+            <div class="mt-4 grid gap-2">
+              <Button v-if="invoice.status === 'draft'" :disabled="!!busy" @click="setStatus('sent')">
+                Mark sent
+              </Button>
+              <Button v-if="invoice.status !== 'paid'" :variant="invoice.status === 'draft' ? 'outline' : 'default'" :disabled="!!busy" @click="setStatus('paid')">
+                Mark paid
+              </Button>
+            </div>
+          </section>
+
+          <!-- Editable while draft -->
+          <form v-if="invoice.status === 'draft'" class="card grid gap-4 p-4" novalidate @submit.prevent="save">
+            <h2 class="font-semibold">
+              Details
+            </h2>
+            <div class="grid grid-cols-2 gap-3">
+              <Field v-slot="f" label="Issued" :error="errors.issueDate">
+                <Input :id="f.id" v-model="form.issueDate" type="date" :aria-invalid="f.invalid" />
+              </Field>
+              <Field v-slot="f" label="Due" :error="errors.dueDate">
+                <Input :id="f.id" v-model="form.dueDate" type="date" :aria-invalid="f.invalid" />
+              </Field>
+            </div>
+            <fieldset class="grid gap-2">
+              <legend class="mb-1 text-sm font-medium">
+                Line items
+              </legend>
+              <div v-for="(l, i) in form.lineItems" :key="i" class="grid gap-1.5 rounded-lg border p-2.5">
+                <Input v-model="l.description" :aria-label="`Line ${i + 1} description`" placeholder="Description" :aria-invalid="!!errors[`lineItems.${i}.description`]" />
+                <div class="flex gap-2">
+                  <div class="flex-1">
+                    <MoneyInput v-model="l.amount" allow-negative :aria-label="`Line ${i + 1} amount`" :aria-invalid="!!errors[`lineItems.${i}.amount`]" />
+                  </div>
+                  <Button type="button" variant="ghost" size="icon" :disabled="form.lineItems.length === 1" :aria-label="`Remove line ${i + 1}`" @click="form.lineItems.splice(i, 1)">
+                    <Trash2 />
+                  </Button>
+                </div>
+                <p v-if="errors[`lineItems.${i}.description`] || errors[`lineItems.${i}.amount`]" class="text-[13px] text-overdue">
+                  {{ errors[`lineItems.${i}.description`] || errors[`lineItems.${i}.amount`] }}
+                </p>
+              </div>
+              <div class="flex items-center justify-between">
+                <Button type="button" variant="ghost" size="sm" @click="form.lineItems.push({ description: '', amount: 0 })">
+                  <Plus />Add line
+                </Button>
+                <span class="text-sm tabular-nums">Total <span class="font-semibold">{{ money(formTotal) }}</span></span>
+              </div>
+              <p v-if="errors.lineItems" class="text-[13px] text-overdue">
+                {{ errors.lineItems }}
+              </p>
+            </fieldset>
+            <Field v-slot="f" label="Notes" :error="errors.notes">
+              <Textarea :id="f.id" v-model="form.notes" :rows="3" />
+            </Field>
+            <Button type="submit" variant="outline" :disabled="!dirty || busy === 'save'">
+              {{ dirty ? 'Save changes' : 'Saved' }}
+            </Button>
+          </form>
+
+          <section v-else class="card grid gap-3 p-4 text-sm" aria-label="Details">
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <p class="eyebrow">
+                  Issued
+                </p>
+                <p>{{ formatDate(invoice.issueDate) }}</p>
+              </div>
+              <div>
+                <p class="eyebrow">
+                  Due
+                </p>
+                <p :class="invoice.overdue && 'font-medium text-overdue'">
+                  {{ formatDate(invoice.dueDate) }}
+                </p>
+              </div>
+            </div>
+            <ul class="divide-y border-y">
+              <li v-for="(l, i) in invoice.lineItems" :key="i" class="flex justify-between gap-3 py-2">
+                <span class="min-w-0">{{ l.description }}</span>
+                <span class="tabular-nums">{{ money(l.amount) }}</span>
+              </li>
+            </ul>
+            <p v-if="invoice.notes" class="whitespace-pre-line text-muted-foreground">
+              {{ invoice.notes }}
+            </p>
+            <p class="text-[13px] text-muted-foreground">
+              Sent invoices are locked. Move it back to draft from the menu to edit.
+            </p>
+          </section>
+        </aside>
+      </div>
+    </div>
+  </PageState>
+</template>
