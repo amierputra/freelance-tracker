@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Invoice, InvoiceStatus } from '@/types/api'
-import { Check, Download, Ellipsis, ExternalLink, FileText, Plus, Share2, Trash2 } from 'lucide-vue-next'
+import { Check, Download, Ellipsis, ExternalLink, FileText, Link2, Mail, Plus, RotateCcw, Send, Share2, Trash2 } from 'lucide-vue-next'
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
@@ -8,6 +8,7 @@ import Field from '@/components/Field.vue'
 import MoneyInput from '@/components/MoneyInput.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import PageState from '@/components/PageState.vue'
+import SendInvoiceForm from '@/components/SendInvoiceForm.vue'
 import StatusPill from '@/components/StatusPill.vue'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -82,22 +83,64 @@ async function remove() {
     router.push('/invoices')
 }
 
+// Anyone with this link can view the invoice and pay; no login needed.
+const publicUrl = computed(() => invoice.value ? `${window.location.origin}/i/${invoice.value.publicToken}` : '')
+
+async function copyLink() {
+  try {
+    await navigator.clipboard.writeText(publicUrl.value)
+    toast.success('Link copied', { description: 'Anyone with the link can view this invoice.' })
+  }
+  catch {
+    toast.error('Couldn\'t copy. Long-press the link to copy it instead.', { description: publicUrl.value })
+  }
+}
+
 const canShare = typeof navigator !== 'undefined' && 'share' in navigator
 async function share() {
   const inv = invoice.value!
   try {
-    const res = await fetch(`/api/invoices/${inv.id}/pdf`, { credentials: 'same-origin' })
-    if (!res.ok)
-      throw new Error(`Could not load the PDF (${res.status})`)
-    const file = new File([await res.blob()], `${inv.invoiceNumber}.pdf`, { type: 'application/pdf' })
-    const text = `Invoice ${inv.invoiceNumber} for ${money(inv.total)}`
-    await navigator.share(navigator.canShare?.({ files: [file] }) ? { files: [file], title: inv.invoiceNumber, text } : { title: inv.invoiceNumber, text })
+    await navigator.share({ title: inv.invoiceNumber, text: `Invoice ${inv.invoiceNumber} for ${money(inv.total)}`, url: publicUrl.value })
   }
   catch (e) {
     if ((e as Error).name !== 'AbortError')
       toast.error(errorMessage(e))
   }
 }
+
+async function resetLink() {
+  const ok = await confirm({
+    title: 'Reset the client link?',
+    description: 'The current link stops working. Anyone you sent it to will need the new one.',
+    confirmLabel: 'Reset link',
+  })
+  if (!ok)
+    return
+  const inv = await run('reset', () => api<Invoice>(`/invoices/${id.value}/public-link/reset`, { method: 'POST' }), { success: 'New link created' })
+  if (inv)
+    invoice.value = inv
+}
+
+const sending = ref(false)
+async function openSend() {
+  // Don't email an invoice with unsaved or invalid edits.
+  if (dirty.value && invoice.value?.status === 'draft' && !(await save()))
+    return
+  sending.value = true
+}
+function onSent(inv: Invoice) {
+  invoice.value = inv
+  version.value++
+}
+
+function emailLabel(e: Invoice['emails'][number]) {
+  if (e.kind === 'invoice')
+    return 'Invoice emailed'
+  if (e.stage === 'before-3')
+    return 'Reminder: due in 3 days'
+  return `Reminder: ${e.stage?.replace('after-', '')} ${e.stage === 'after-1' ? 'day' : 'days'} overdue`
+}
+const sentAt = (iso: string) => new Date(iso).toLocaleString('en-MY', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
 </script>
 
 <template>
@@ -118,7 +161,10 @@ async function share() {
             <a :href="`/api/invoices/${invoice.id}/pdf?download=1`" :download="`${invoice.invoiceNumber}.pdf`"><Download />Download</a>
           </Button>
           <Button v-if="canShare" variant="outline" @click="share">
-            <Share2 />Share
+            <Share2 />Share link
+          </Button>
+          <Button v-else variant="outline" @click="copyLink">
+            <Link2 />Copy link
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger as-child>
@@ -130,7 +176,13 @@ async function share() {
               <DropdownMenuItem v-if="invoice.status !== 'draft'" @select="setStatus('draft')">
                 Move back to draft
               </DropdownMenuItem>
-              <DropdownMenuSeparator v-if="invoice.status !== 'draft'" />
+              <DropdownMenuItem v-if="canShare" @select="copyLink">
+                <Link2 />Copy client link
+              </DropdownMenuItem>
+              <DropdownMenuItem @select="resetLink">
+                <RotateCcw />Reset client link
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
               <DropdownMenuItem variant="destructive" @select="remove">
                 <Trash2 />Delete invoice
               </DropdownMenuItem>
@@ -199,14 +251,35 @@ async function share() {
               Payment was due {{ formatDate(invoice.dueDate) }}.
             </p>
 
-            <div class="mt-4 grid gap-2">
-              <Button v-if="invoice.status === 'draft'" :disabled="!!busy" @click="setStatus('sent')">
-                Mark sent
+            <div v-if="invoice.status !== 'paid'" class="mt-4 grid gap-2">
+              <Button v-if="invoice.status === 'draft'" :disabled="!!busy" @click="openSend">
+                <Send />Send to client
               </Button>
-              <Button v-if="invoice.status !== 'paid'" :variant="invoice.status === 'draft' ? 'outline' : 'default'" :disabled="!!busy" @click="setStatus('paid')">
+              <Button :variant="invoice.status === 'draft' ? 'outline' : 'default'" :disabled="!!busy" @click="setStatus('paid')">
                 Mark paid
               </Button>
+              <Button v-if="invoice.status === 'draft'" variant="ghost" size="sm" :disabled="!!busy" @click="setStatus('sent')">
+                Mark sent without emailing
+              </Button>
+              <Button v-else variant="ghost" size="sm" :disabled="!!busy" @click="openSend">
+                <Mail />Email again
+              </Button>
             </div>
+          </section>
+
+          <section v-if="invoice.emails.length" class="card p-4" aria-labelledby="emails-h">
+            <h2 id="emails-h" class="font-semibold">
+              Emails
+            </h2>
+            <ul class="mt-2 grid gap-2.5 text-sm">
+              <li v-for="(e, i) in invoice.emails" :key="i" class="flex gap-2.5">
+                <Mail class="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <span class="min-w-0">
+                  <span class="block">{{ emailLabel(e) }}</span>
+                  <span class="block truncate text-[13px] text-muted-foreground">{{ e.toEmail }} · {{ sentAt(e.sentAt) }}</span>
+                </span>
+              </li>
+            </ul>
           </section>
 
           <!-- Editable while draft -->
@@ -290,6 +363,7 @@ async function share() {
           </section>
         </aside>
       </div>
+      <SendInvoiceForm v-model:open="sending" :invoice="invoice" @sent="onSent" />
     </div>
   </PageState>
 </template>

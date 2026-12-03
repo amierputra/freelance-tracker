@@ -49,6 +49,23 @@ function dayLabel(date: string) {
 }
 
 const chart = computed(() => (data.value?.collected ?? []).map((m, i, all) => ({ label: monthLabel(m.month), values: [m.total], highlight: i === all.length - 1 })))
+const forecast = computed(() => {
+  const f = data.value?.forecast
+  if (!f)
+    return null
+  const max = Math.max(1, ...f.weeks.map(w => w.total))
+  return {
+    ...f,
+    windows: [{ label: '30 days', value: f.next30 }, { label: '60 days', value: f.next60 }, { label: '90 days', value: f.next90 }],
+    bars: f.weeks.map((w, i) => ({ ...w, pct: (w.total / max) * 100, title: `${i === 0 ? 'This week' : `Week of ${formatDate(w.start)}`}: ${money(w.total)}` })),
+    // Money that exists but isn't on the timeline yet
+    extras: [
+      { label: 'overdue', value: f.overdue, to: '/payments?tab=overdue', tone: 'text-overdue' },
+      { label: 'with no due date', value: f.undated, to: '/payments', tone: '' },
+      { label: 'unbilled time', value: f.unbilled, to: '/projects', tone: '' },
+    ].filter(x => x.value > 0),
+  }
+})
 const lateIds = computed(() => new Set(data.value?.lateProjects.map(p => p.id)))
 const attention = computed(() => data.value ? data.value.overduePayments.length + data.value.readyToInvoice.length + data.value.lateProjects.length : 0)
 </script>
@@ -165,6 +182,46 @@ const attention = computed(() => data.value ? data.value.overduePayments.length 
         </div>
 
         <aside class="grid content-start gap-6">
+          <section v-if="forecast" class="card p-4" aria-labelledby="forecast-title">
+            <div class="flex items-baseline justify-between">
+              <h2 id="forecast-title" class="font-semibold">
+                Coming in
+              </h2>
+              <span class="text-xs text-muted-foreground">Scheduled payments</span>
+            </div>
+            <dl class="mt-3 grid gap-1.5 text-sm">
+              <div v-for="(w, i) in forecast.windows" :key="w.label" class="flex items-baseline justify-between gap-3">
+                <dt class="text-muted-foreground">
+                  Next {{ w.label }}
+                </dt>
+                <dd class="tabular-nums" :class="i === 0 ? 'text-base font-semibold tracking-[-0.02em]' : 'font-medium'">
+                  {{ money(w.value) }}
+                </dd>
+              </div>
+            </dl>
+            <div class="mt-4 flex h-14 items-end gap-1" role="img" :aria-label="forecast.bars.map(b => b.title).join('; ')">
+              <span
+                v-for="(b, i) in forecast.bars"
+                :key="b.start"
+                class="flex-1 rounded-t-[3px]"
+                :class="b.total ? (i === 0 ? 'bg-cobalt' : 'bg-cobalt/45') : 'bg-chart-muted'"
+                :style="{ height: b.total ? `max(${b.pct}%, 4px)` : '2px' }"
+                :title="b.title"
+              />
+            </div>
+            <div class="mt-1.5 flex justify-between text-xs text-muted-foreground" aria-hidden="true">
+              <span>This week</span><span>13 weeks</span>
+            </div>
+            <p v-if="forecast.extras.length" class="mt-3 border-t pt-3 text-[13px] text-muted-foreground">
+              Not on the timeline:
+              <template v-for="(x, i) in forecast.extras" :key="x.label">
+                <RouterLink :to="x.to" class="font-medium underline-offset-4 hover:underline" :class="x.tone || 'text-foreground'">{{ money(x.value) }}</RouterLink> {{ x.label }}<template v-if="i < forecast.extras.length - 1">
+                  ·
+                </template>
+              </template>
+            </p>
+          </section>
+
           <section class="card p-4" aria-labelledby="collected-title">
             <div class="mb-4 flex items-baseline justify-between">
               <h2 id="collected-title" class="font-semibold">

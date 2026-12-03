@@ -2,7 +2,8 @@ import { createRouter, createWebHistory } from 'vue-router'
 import { useSession } from '@/composables/useSession'
 
 declare module 'vue-router' {
-  interface RouteMeta { public?: boolean, title?: string }
+  // public: signed-out pages (login). bare: open to anyone, no app shell (client-facing invoice link).
+  interface RouteMeta { public?: boolean, bare?: boolean, title?: string }
 }
 
 export const router = createRouter({
@@ -23,11 +24,14 @@ export const router = createRouter({
     { path: '/reports', component: () => import('@/pages/ReportsPage.vue'), meta: { title: 'Reports' } },
     { path: '/settings', redirect: '/settings/profile' },
     { path: '/settings/:section(profile|business|bank|invoicing|export|appearance)', component: () => import('@/pages/SettingsPage.vue'), meta: { title: 'Settings' } },
+    { path: '/i/:token([0-9a-f]{64})', component: () => import('@/pages/PublicInvoicePage.vue'), meta: { bare: true, title: 'Invoice' } },
     { path: '/:pathMatch(.*)*', component: () => import('@/pages/NotFoundPage.vue'), meta: { title: 'Not found' } },
   ],
 })
 
 router.beforeEach(async (to) => {
+  if (to.meta.bare)
+    return
   const user = await useSession().load()
   if (!user && !to.meta.public)
     return { path: '/login', query: to.fullPath === '/' ? {} : { next: to.fullPath } }

@@ -21,7 +21,7 @@ export function onUnauthorized(fn: () => void) {
 /** Bumped after every successful write, so cheap shared data (badges) can refetch. */
 export const mutations = ref(0)
 
-type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE'
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
 export async function api<T = void>(path: string, opts: { method?: Method, body?: unknown } = {}): Promise<T> {
   const method = opts.method ?? 'GET'

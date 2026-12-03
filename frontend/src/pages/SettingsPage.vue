@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Settings, User } from '@/types/api'
-import { Building2, Download, KeyRound, Landmark, Monitor, Moon, Palette, Receipt, Sun, UserRound } from 'lucide-vue-next'
-import { computed, reactive, watch } from 'vue'
+import { Building2, Download, ImageUp, KeyRound, Landmark, Monitor, Moon, Palette, Receipt, Sun, Trash2, UserRound } from 'lucide-vue-next'
+import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Field from '@/components/Field.vue'
 import MoneyInput from '@/components/MoneyInput.vue'
@@ -19,8 +19,8 @@ import { api } from '@/lib/api'
 const SECTIONS = [
   { key: 'profile', label: 'Profile', icon: UserRound, description: 'Your name, sign-in email and password.' },
   { key: 'business', label: 'Business', icon: Building2, description: 'Shown at the top of every invoice.' },
-  { key: 'bank', label: 'Bank details', icon: Landmark, description: 'Where clients pay you. Printed on every invoice.' },
-  { key: 'invoicing', label: 'Invoicing', icon: Receipt, description: 'Numbering, payment terms and the note at the bottom of every invoice.' },
+  { key: 'bank', label: 'Bank details', icon: Landmark, description: 'Where clients pay you. Printed on every invoice and shown on the client link.' },
+  { key: 'invoicing', label: 'Invoicing', icon: Receipt, description: 'Numbering, payment terms, reminders and the note at the bottom of every invoice.' },
   { key: 'export', label: 'Export', icon: Download, description: 'Download your data as CSV, for your accountant or a spreadsheet.' },
   { key: 'appearance', label: 'Appearance', icon: Palette, description: 'Light, dark, or follow your device.' },
 ] as const
@@ -29,7 +29,7 @@ type SectionKey = typeof SECTIONS[number]['key']
 const SECTION_FIELDS: Partial<Record<SectionKey, (keyof Settings)[]>> = {
   business: ['businessName', 'businessEmail', 'businessPhone', 'businessAddress'],
   bank: ['bankName', 'bankAccountName', 'bankAccountNumber'],
-  invoicing: ['invoicePrefix', 'nextInvoiceNumber', 'paymentTermsDays', 'defaultHourlyRate', 'invoiceNotes'],
+  invoicing: ['invoicePrefix', 'nextInvoiceNumber', 'paymentTermsDays', 'defaultHourlyRate', 'invoiceNotes', 'remindersEnabled'],
 }
 
 const route = useRoute()
@@ -51,6 +51,35 @@ async function saveSettings() {
   const s = await run('settings', () => api<Settings>('/settings', { method: 'PATCH', body }), { success: 'Settings saved' })
   if (s)
     settings.value = s
+}
+
+// --- DuitNow QR (saved on upload, separate from the bank form) ---
+const qrInput = ref<HTMLInputElement>()
+const qrVersion = ref(0) // busts the cached preview after a new upload
+async function uploadQR(e: Event) {
+  const file = (e.target as HTMLInputElement).files?.[0]
+  ;(e.target as HTMLInputElement).value = ''
+  if (!file)
+    return
+  if (file.size > 512 * 1024) {
+    errors.value = { image: 'Image must be 512 KB or smaller' }
+    return
+  }
+  const image = await new Promise<string>((resolve, reject) => {
+    const r = new FileReader()
+    r.onload = () => resolve(r.result as string)
+    r.onerror = () => reject(r.error)
+    r.readAsDataURL(file)
+  })
+  const s = await run('qr', () => api<Settings>('/settings/duitnow-qr', { method: 'PUT', body: { image } }), { success: 'DuitNow QR saved' })
+  if (s) {
+    settings.value = s
+    qrVersion.value++
+  }
+}
+async function removeQR() {
+  if (await run('qr', () => api('/settings/duitnow-qr', { method: 'DELETE' }).then(() => true), { success: 'DuitNow QR removed' }))
+    refresh()
 }
 
 // --- Profile ---
@@ -197,6 +226,29 @@ const sectionOptions = SECTIONS.map(s => ({ value: s.key as string, label: s.lab
                 <Input :id="f.id" v-model="form.bankAccountNumber" inputmode="numeric" :aria-invalid="f.invalid" />
               </Field>
             </div>
+            <div class="grid gap-2 border-t pt-4">
+              <p class="text-sm font-medium">
+                DuitNow QR <span class="font-normal text-muted-foreground">(optional)</span>
+              </p>
+              <p class="text-[13px] text-muted-foreground">
+                Save the DuitNow QR from your banking app and upload it here. It's printed on invoices and shown on the client link, so clients can scan and pay.
+              </p>
+              <div class="mt-1 flex flex-wrap items-center gap-4">
+                <img v-if="settings.hasDuitNowQr" :src="`/api/settings/duitnow-qr?v=${qrVersion}`" alt="Your DuitNow QR" class="size-24 rounded-md border bg-white object-contain p-1">
+                <div class="flex flex-wrap gap-2">
+                  <input ref="qrInput" type="file" accept="image/png,image/jpeg" class="sr-only" tabindex="-1" aria-hidden="true" @change="uploadQR">
+                  <Button type="button" variant="outline" :disabled="busy === 'qr'" @click="qrInput?.click()">
+                    <ImageUp />{{ settings.hasDuitNowQr ? 'Replace' : 'Upload QR' }}
+                  </Button>
+                  <Button v-if="settings.hasDuitNowQr" type="button" variant="ghost" :disabled="busy === 'qr'" @click="removeQR">
+                    <Trash2 />Remove
+                  </Button>
+                </div>
+              </div>
+              <p v-if="errors.image" class="text-[13px] text-overdue" role="alert">
+                {{ errors.image }}
+              </p>
+            </div>
           </template>
 
           <template v-else-if="section.key === 'invoicing'">
@@ -217,6 +269,18 @@ const sectionOptions = SECTIONS.map(s => ({ value: s.key as string, label: s.lab
             <Field v-slot="f" label="Default invoice notes" hint="Printed at the bottom of every invoice, e.g. payment instructions." :error="errors.invoiceNotes">
               <Textarea :id="f.id" v-model="form.invoiceNotes" :rows="3" :aria-describedby="f.describedby" />
             </Field>
+            <label class="flex cursor-pointer items-start gap-3 rounded-lg border p-3 has-checked:border-foreground has-focus-visible:ring-3 has-focus-visible:ring-ring/25">
+              <input v-model="form.remindersEnabled" type="checkbox" class="mt-0.5 size-4 shrink-0 accent-current">
+              <span>
+                <span class="block text-sm font-medium">Email payment reminders</span>
+                <span class="mt-0.5 block text-[13px] text-muted-foreground">
+                  For sent invoices: 3 days before the due date, then 1, 7 and 14 days after it. Stops once the invoice is marked paid. Sent between 9am and 8pm.
+                </span>
+                <span v-if="settings.emailMode === 'log'" class="mt-1.5 block text-[13px] text-muted-foreground">
+                  Email isn't set up on this server yet, so reminders are written to the server log instead of being delivered.
+                </span>
+              </span>
+            </label>
           </template>
 
           <div class="flex items-center justify-end gap-3">

@@ -53,6 +53,7 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) error {
 		LateProjects       []activeProject `json:"lateProjects"`
 		DeadlinesThisWeek  []activeProject `json:"deadlinesThisWeek"`
 		Collected          []month         `json:"collected"`
+		Forecast           forecast        `json:"forecast"`
 	}
 	out.Today = today
 	monthStart := now.Format("2006-01") + "-01"
@@ -119,7 +120,49 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) error {
 		u, first.Format(time.DateOnly)); err != nil {
 		return err
 	}
+	if out.Forecast, err = s.forecast(r, today); err != nil {
+		return err
+	}
 	return writeJSON(w, 200, out)
+}
+
+type forecastWeek struct {
+	Start string  `json:"start"`
+	Total float64 `json:"total"`
+}
+
+// forecast is money expected in: unpaid payments by due date, plus what isn't dated or billed yet.
+type forecast struct {
+	Next30   float64        `json:"next30"`
+	Next60   float64        `json:"next60"`
+	Next90   float64        `json:"next90"`
+	Overdue  float64        `json:"overdue"`
+	Undated  float64        `json:"undated"`
+	Unbilled float64        `json:"unbilled"` // unbilled hours x rate on hourly projects
+	Weeks    []forecastWeek `json:"weeks"`    // 13 weeks starting today
+}
+
+func (s *Server) forecast(r *http.Request, today string) (forecast, error) {
+	ctx, u := r.Context(), uid(r)
+	var f forecast
+	err := s.DB.QueryRow(ctx, `SELECT
+		coalesce(sum(amount) FILTER (WHERE due_date >= $2::date AND due_date < $2::date + 30), 0)::float8,
+		coalesce(sum(amount) FILTER (WHERE due_date >= $2::date AND due_date < $2::date + 60), 0)::float8,
+		coalesce(sum(amount) FILTER (WHERE due_date >= $2::date AND due_date < $2::date + 90), 0)::float8,
+		coalesce(sum(amount) FILTER (WHERE due_date < $2::date), 0)::float8,
+		coalesce(sum(amount) FILTER (WHERE due_date IS NULL), 0)::float8,
+		(SELECT coalesce(sum(round(te.hours * pr.amount, 2)), 0)::float8 FROM time_entries te JOIN projects pr ON pr.id = te.project_id
+			WHERE te.user_id = $1 AND te.payment_id IS NULL AND pr.pricing_type = 'hourly')
+		FROM payments WHERE user_id = $1 AND status <> 'paid'`, u, today).
+		Scan(&f.Next30, &f.Next60, &f.Next90, &f.Overdue, &f.Undated, &f.Unbilled)
+	if err != nil {
+		return f, err
+	}
+	f.Weeks, err = list[forecastWeek](ctx, s.DB, `SELECT ($2::date + 7 * w)::text AS start,
+		coalesce((SELECT sum(amount) FROM payments WHERE user_id = $1 AND status <> 'paid'
+			AND due_date >= $2::date + 7 * w AND due_date < $2::date + 7 * (w + 1)), 0)::float8 AS total
+		FROM generate_series(0, 12) w ORDER BY w`, u, today)
+	return f, err
 }
 
 func (s *Server) badges(w http.ResponseWriter, r *http.Request) error {

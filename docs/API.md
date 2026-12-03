@@ -35,7 +35,9 @@ User      { id, email, name, createdAt }
 Settings  { businessName, businessEmail, businessPhone, businessAddress,
             bankName, bankAccountName, bankAccountNumber,
             invoicePrefix, nextInvoiceNumber, invoiceNotes,
-            paymentTermsDays /* default 14 */, defaultHourlyRate /* default 0 */ }
+            paymentTermsDays /* default 14 */, defaultHourlyRate /* default 0 */,
+            remindersEnabled /* default false */, hasDuitNowQr /* read-only */,
+            emailMode: 'smtp'|'log' /* read-only; 'log' = server prints emails instead of sending */ }
 Client    { id, name, company, email, phone, notes, status: 'active'|'inactive',
             createdAt, updatedAt }
 Project   { id, clientId, title, description,
@@ -55,7 +57,10 @@ Invoice   { id, invoiceNumber, clientId, projectId, paymentId, issueDate, dueDat
             status: 'draft'|'sent'|'paid', overdue: boolean /* sent and dueDate < today */,
             billFrom: Party & { bankName, bankAccountName, bankAccountNumber },
             billTo: Party, createdAt,
-            clientName, projectTitle }
+            clientName, projectTitle,
+            publicToken /* 64 hex chars; client link is <origin>/i/<publicToken> */,
+            emails: InvoiceEmail[] /* newest first */ }
+InvoiceEmail { kind: 'invoice'|'reminder', stage: null|'before-3'|'after-1'|'after-7'|'after-14', toEmail, sentAt }
 InvoiceSummary = Invoice without lineItems, notes, billFrom, billTo
 ```
 
@@ -75,6 +80,9 @@ InvoiceSummary = Invoice without lineItems, notes, billFrom, billTo
 ### Settings
 - `GET /api/settings` -> `Settings`
 - `PATCH /api/settings` partial `Settings` -> `Settings`. `nextInvoiceNumber >= 1`, `paymentTermsDays 0..365`.
+- `GET /api/settings/duitnow-qr` -> the image (`404` if none)
+- `PUT /api/settings/duitnow-qr` `{ image: "data:image/png;base64,..." }` -> `Settings`. PNG or JPEG, max 512 KB, 50..4000 px; `422` on `fields.image` otherwise.
+- `DELETE /api/settings/duitnow-qr` -> `204`
 
 ### Badges (sidebar counts, cheap)
 - `GET /api/badges` -> `{ today, overdueCount, overdueTotal }`
@@ -129,7 +137,17 @@ InvoiceSummary = Invoice without lineItems, notes, billFrom, billTo
 - `PATCH /api/invoices/{id}` `{ status?, issueDate?, dueDate?, lineItems?, notes? }` -> `Invoice`. Totals are recomputed from lineItems.
   Status sync to the linked payment, forward only: invoice -> `sent` moves a `pending` payment to `sent`; invoice -> `paid` marks the payment `paid` (paidDate today). Nothing else syncs (moving an invoice back, paying the payment directly, or deleting the invoice leaves the other side alone).
 - `DELETE /api/invoices/{id}` -> `204`
-- `GET /api/invoices/{id}/pdf[?download=1]` -> `application/pdf`, rendered on the fly from the stored invoice (inline, or attachment `INV-0001.pdf` with `download=1`). No PDF files on disk.
+- `GET /api/invoices/{id}/pdf[?download=1]` -> `application/pdf`, rendered on the fly from the stored invoice (inline, or attachment `INV-0001.pdf` with `download=1`). No PDF files on disk. Includes the DuitNow QR when one is uploaded.
+- `POST /api/invoices/{id}/send` `{ to?, message? }` -> `Invoice`. Emails the PDF plus the client link. `to` defaults to the client's current email, then the billTo snapshot (`422 fields.to` if none). `message` defaults to "Please find attached invoice ... due on ...". A draft becomes `sent` (with the payment sync). `429` after 30 sends per user per 24 h. `502` if the mail server refuses (nothing is recorded).
+- `POST /api/invoices/{id}/public-link/reset` -> `Invoice` with a new `publicToken`; the old link stops working.
+
+### Public invoice link (no auth)
+- `GET /api/public/invoices/{token}` -> `{ invoiceNumber, issueDate, dueDate, status, overdue, subtotal, total, currency, lineItems, notes, billFrom, billTo, hasDuitNowQr }` (no internal ids). Unknown token -> `404`.
+- `GET /api/public/invoices/{token}/pdf[?download=1]`, `GET /api/public/invoices/{token}/duitnow-qr`
+- Responses send `Cache-Control: private, no-store` and `X-Robots-Tag: noindex`.
+
+### Payment reminders
+When `remindersEnabled`, the server emails reminders for `sent` invoices with a due date: 3 days before (`before-3`), then 1, 7 and 14 days after (`after-1`, `after-7`, `after-14`). Checked every 30 minutes between 09:00 and 20:00 in `APP_TZ`. Only the latest due stage is sent (missed ones are skipped), each stage at most once per invoice, and nothing more after `after-14` or once the invoice is paid. Recipient as for `send`; invoices without any client email are skipped.
 
 ### Dashboard
 - `GET /api/dashboard` ->
@@ -139,7 +157,10 @@ InvoiceSummary = Invoice without lineItems, notes, billFrom, billTo
     overduePayments: PaymentRow[], readyToInvoice: PaymentRow[] /* pending, not overdue, no invoice, max 5 */,
     dueThisWeek: PaymentRow[] /* pending|sent due today..+7d, excluding readyToInvoice ones */,
     lateProjects, deadlinesThisWeek,     // subsets of activeProjects (late excludes leads)
-    collected: { month: 'YYYY-MM', total }[] /* last 6 months incl. current, zero-filled */ }
+    collected: { month: 'YYYY-MM', total }[] /* last 6 months incl. current, zero-filled */,
+    forecast: { next30, next60, next90 /* unpaid payments due from today within N days */,
+                overdue, undated, unbilled /* unbilled hours x rate, hourly projects */,
+                weeks: { start: 'YYYY-MM-DD', total }[13] /* weekly buckets from today */ } }
   PaymentRow = { id, label, amount, status, dueDate, projectId, projectTitle, clientName }
   ```
 

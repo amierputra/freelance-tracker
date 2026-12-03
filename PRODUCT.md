@@ -22,6 +22,7 @@ Keep a freelancer's money and deadlines under control: who the clients are, whic
 - Go API (`backend/`, stdlib net/http + pgx) on Postgres; Vue 3 + shadcn-vue + Tailwind v4 frontend (`frontend/`). Contract in `docs/API.md`.
 - Entities: clients (active/inactive), projects (lead, in_progress, review, completed, cancelled), payments (pending, sent, paid; overdue is derived from the due date), time entries (hourly projects, billed into a payment), invoices (draft, sent, paid, with a snapshot of both parties), business settings (bank details, invoice prefix/number, payment terms, notes).
 - Dashboard: overdue first, outstanding, collected this month, unbilled hours, ready to invoice, this week, 6-month collected chart.
+- Getting paid: email invoices from the app with automatic reminders (3 days before due, then 1, 7, 14 days after), a no-login client link per invoice with DuitNow QR and bank details, and a cash-flow forecast (next 30/60/90 days) on the dashboard.
 - Also: payments list, invoice detail with PDF preview, yearly reports, CSV export, Cmd+K search.
 - Light and dark mode both supported.
 

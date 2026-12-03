@@ -17,17 +17,22 @@ type Settings struct {
 	InvoiceNotes      string  `json:"invoiceNotes"`
 	PaymentTermsDays  int     `json:"paymentTermsDays"`
 	DefaultHourlyRate float64 `json:"defaultHourlyRate"`
+	RemindersEnabled  bool    `json:"remindersEnabled"`
+	HasDuitNowQR      bool    `json:"hasDuitNowQr"`
+	EmailMode         string  `json:"emailMode" db:"-"` // "smtp", or "log" when the server prints emails instead of sending
 }
 
 const settingsCols = `business_name, business_email, business_phone, business_address,
 	bank_name, bank_account_name, bank_account_number, invoice_prefix, next_invoice_number,
-	invoice_notes, payment_terms_days, default_hourly_rate::float8 AS default_hourly_rate`
+	invoice_notes, payment_terms_days, default_hourly_rate::float8 AS default_hourly_rate,
+	reminders_enabled, duitnow_qr IS NOT NULL AS has_duitnow_qr`
 
 func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) error {
 	st, err := one[Settings](r.Context(), s.DB, "SELECT "+settingsCols+" FROM settings WHERE user_id = $1", uid(r))
 	if err != nil {
 		return err
 	}
+	st.EmailMode = s.MailMode
 	return writeJSON(w, 200, st)
 }
 
@@ -38,6 +43,7 @@ func (s *Server) updateSettings(w http.ResponseWriter, r *http.Request) error {
 		InvoicePrefix, InvoiceNotes                                 Opt[string]
 		NextInvoiceNumber, PaymentTermsDays                         Opt[int]
 		DefaultHourlyRate                                           Opt[float64]
+		RemindersEnabled                                            Opt[bool]
 	}
 	if err := decode(r, &in); err != nil {
 		return err
@@ -86,6 +92,12 @@ func (s *Server) updateSettings(w http.ResponseWriter, r *http.Request) error {
 	e.money("defaultHourlyRate", &in.DefaultHourlyRate, 0, false)
 	if in.DefaultHourlyRate.Set {
 		c.set("default_hourly_rate", in.DefaultHourlyRate.V)
+	}
+	if o := in.RemindersEnabled; o.Set {
+		if o.Null {
+			e["remindersEnabled"] = "Required"
+		}
+		c.set("reminders_enabled", o.V)
 	}
 	if err := e.err(); err != nil {
 		return err
