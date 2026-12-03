@@ -73,7 +73,7 @@ const attention = computed(() => data.value ? data.value.overduePayments.length 
             {{ money(data.overdueTotal) }} overdue
           </h2>
           <span class="text-sm text-overdue/80">across {{ plural(data.overduePayments.length, 'payment') }}</span>
-          <RouterLink to="/payments?tab=overdue" class="ml-auto text-sm font-medium text-overdue underline-offset-4 hover:underline">
+          <RouterLink to="/payments?tab=overdue" class="ml-auto pointer-coarse:-my-3 pointer-coarse:py-3 text-sm font-medium text-overdue underline-offset-4 hover:underline">
             View all
           </RouterLink>
         </div>
@@ -180,7 +180,7 @@ const attention = computed(() => data.value ? data.value.overduePayments.length 
               <h2 id="projects-title" class="font-semibold">
                 Active projects
               </h2>
-              <RouterLink to="/projects" class="link text-sm">
+              <RouterLink to="/projects" class="link pointer-coarse:-m-3 pointer-coarse:p-3 text-sm">
                 All
               </RouterLink>
             </div>

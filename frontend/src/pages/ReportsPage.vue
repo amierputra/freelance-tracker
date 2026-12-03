@@ -36,8 +36,8 @@ const maxClient = computed(() => Math.max(1, ...(data.value?.byClient ?? []).map
     </PageHeader>
 
     <PageState :ready="!!data" :error="error" @retry="refresh">
-      <div v-if="data" class="grid gap-6">
-        <section class="card grid grid-cols-3 divide-x" aria-label="Year totals">
+      <div v-if="data" class="grid grid-cols-[minmax(0,1fr)] gap-6">
+        <section class="card grid divide-y sm:grid-cols-3 sm:divide-x sm:divide-y-0" aria-label="Year totals">
           <div class="px-4 py-3">
             <p class="eyebrow">
               Collected in {{ data.year }}

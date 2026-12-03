@@ -57,7 +57,7 @@ const emptyCopy: Record<PaymentFilter, { title: string, description: string }> =
 
     <Tabs v-model="tab" class="mb-4">
       <TabsList>
-        <TabsTrigger v-for="t in tabs" :key="t.value" :value="t.value" class="px-3 pointer-coarse:min-h-10">
+        <TabsTrigger v-for="t in tabs" :key="t.value" :value="t.value" class="px-3">
           {{ t.label }}
           <span v-if="t.value === 'overdue' && badges?.overdueCount" class="grid h-4 min-w-4 place-items-center rounded-full bg-overdue px-1 text-[10px] font-semibold text-white tabular-nums">{{ badges.overdueCount }}</span>
         </TabsTrigger>
@@ -128,13 +128,13 @@ const emptyCopy: Record<PaymentFilter, { title: string, description: string }> =
 
         <!-- Phone cards -->
         <ul class="grid gap-2 md:hidden">
-          <li v-for="p in data" :key="p.id" class="card p-4" :class="p.overdue && 'border-overdue/30'">
+          <li v-for="p in data" :key="p.id" class="card min-w-0 p-4" :class="p.overdue && 'border-overdue/30'">
             <div class="flex items-start justify-between gap-3">
               <RouterLink :to="`/projects/${p.projectId}`" class="min-w-0">
                 <span class="block truncate font-medium">{{ p.label }}</span>
                 <span class="block truncate text-[13px] text-muted-foreground">{{ p.projectTitle }} · {{ p.clientName }}</span>
               </RouterLink>
-              <span class="font-semibold tabular-nums">{{ money(p.amount) }}</span>
+              <span class="shrink-0 font-semibold whitespace-nowrap tabular-nums">{{ money(p.amount) }}</span>
             </div>
             <div class="mt-2 flex items-center gap-2">
               <StatusPill v-bind="paymentTone(p)" />

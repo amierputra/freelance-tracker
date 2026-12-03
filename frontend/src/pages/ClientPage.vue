@@ -108,8 +108,8 @@ async function remove() {
             </div>
           </section>
           <section class="card grid gap-2 p-4 text-sm" aria-label="Contact">
-            <a v-if="client.email" :href="`mailto:${client.email}`" class="link flex items-center gap-2 truncate"><Mail class="size-4 shrink-0 text-muted-foreground" />{{ client.email }}</a>
-            <a v-if="client.phone" :href="`tel:${client.phone}`" class="link flex items-center gap-2"><Phone class="size-4 shrink-0 text-muted-foreground" />{{ client.phone }}</a>
+            <a v-if="client.email" :href="`mailto:${client.email}`" class="link flex items-center gap-2 truncate pointer-coarse:py-2.5"><Mail class="size-4 shrink-0 text-muted-foreground" />{{ client.email }}</a>
+            <a v-if="client.phone" :href="`tel:${client.phone}`" class="link flex items-center gap-2 pointer-coarse:py-2.5"><Phone class="size-4 shrink-0 text-muted-foreground" />{{ client.phone }}</a>
             <p v-if="!client.email && !client.phone" class="text-muted-foreground">
               No contact details.
             </p>

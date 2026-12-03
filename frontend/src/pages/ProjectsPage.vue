@@ -89,10 +89,10 @@ function deadline(p: ProjectListItem) {
           <tbody>
             <tr v-for="p in visible" :key="p.id" class="cursor-pointer" @click="router.push(`/projects/${p.id}`)">
               <td class="max-w-0 w-1/2">
-                <RouterLink :to="`/projects/${p.id}`" class="block truncate font-medium" @click.stop>
+                <RouterLink :to="`/projects/${p.id}`" class="block truncate font-medium max-sm:line-clamp-2 max-sm:whitespace-normal" @click.stop>
                   {{ p.title }}
                 </RouterLink>
-                <span class="block truncate text-[13px] text-muted-foreground">{{ p.clientName }} · {{ p.pricingType === 'hourly' ? `${money(p.amount)} / h` : money(p.amount) }}</span>
+                <span class="block truncate text-[13px] text-muted-foreground">{{ p.clientName }}<span class="max-sm:hidden"> · {{ p.pricingType === 'hourly' ? `${money(p.amount)} / h` : money(p.amount) }}</span></span>
               </td>
               <td class="hidden sm:table-cell">
                 <StatusPill v-bind="projectStatus[p.status]" />
