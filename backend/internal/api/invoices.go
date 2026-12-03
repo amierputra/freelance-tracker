@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"fmt"
 	"math"
 	"net/http"
@@ -37,10 +38,19 @@ type InvoiceSummary struct {
 
 type Invoice struct {
 	InvoiceSummary
-	LineItems []LineItem `json:"lineItems"`
-	Notes     string     `json:"notes"`
-	BillFrom  BillFrom   `json:"billFrom"`
-	BillTo    Party      `json:"billTo"`
+	LineItems   []LineItem     `json:"lineItems"`
+	Notes       string         `json:"notes"`
+	BillFrom    BillFrom       `json:"billFrom"`
+	BillTo      Party          `json:"billTo"`
+	PublicToken string         `json:"publicToken"`
+	Emails      []InvoiceEmail `json:"emails" db:"-"`
+}
+
+type InvoiceEmail struct {
+	Kind    string    `json:"kind"`
+	Stage   *string   `json:"stage"`
+	ToEmail string    `json:"toEmail"`
+	SentAt  time.Time `json:"sentAt"`
 }
 
 const invoiceSummaryCols = `i.id, i.invoice_number, i.client_id, i.project_id, i.payment_id,
@@ -54,10 +64,19 @@ const invoiceFrom = ` FROM invoices i JOIN clients c ON c.id = i.client_id JOIN 
 // invoiceSummarySQL binds $1 = user, $2 = today.
 const invoiceSummarySQL = "SELECT " + invoiceSummaryCols + invoiceFrom
 
-const invoiceSQL = "SELECT " + invoiceSummaryCols + ", i.line_items, i.notes, i.bill_from, i.bill_to" + invoiceFrom + " AND i.id = $3"
+const invoiceSQL = "SELECT " + invoiceSummaryCols + ", i.line_items, i.notes, i.bill_from, i.bill_to, i.public_token" + invoiceFrom + " AND i.id = $3"
 
 func (s *Server) loadInvoice(r *http.Request, q querier, id int64) (Invoice, error) {
-	return one[Invoice](r.Context(), q, invoiceSQL, uid(r), s.today(), id)
+	return s.invoiceFor(r.Context(), q, uid(r), id)
+}
+
+func (s *Server) invoiceFor(ctx context.Context, q querier, u, id int64) (Invoice, error) {
+	inv, err := one[Invoice](ctx, q, invoiceSQL, u, s.today(), id)
+	if err != nil {
+		return inv, err
+	}
+	inv.Emails, err = list[InvoiceEmail](ctx, q, "SELECT kind, stage, to_email, sent_at FROM invoice_emails WHERE invoice_id = $1 ORDER BY sent_at DESC, id DESC", id)
+	return inv, err
 }
 
 func (s *Server) listInvoices(w http.ResponseWriter, r *http.Request) error {
@@ -293,17 +312,8 @@ func (s *Server) updateInvoice(w http.ResponseWriter, r *http.Request) error {
 				return err
 			}
 		}
-		// Forward-only sync to the linked payment.
-		if cur.PaymentID != nil && in.Status.Set && in.Status.V != cur.Status {
-			switch in.Status.V {
-			case "sent":
-				_, err = tx.Exec(ctx, "UPDATE payments SET status = 'sent', updated_at = now() WHERE id = $1 AND user_id = $2 AND status = 'pending'",
-					*cur.PaymentID, u)
-			case "paid":
-				_, err = tx.Exec(ctx, "UPDATE payments SET status = 'paid', paid_date = $3, updated_at = now() WHERE id = $1 AND user_id = $2 AND status <> 'paid'",
-					*cur.PaymentID, u, s.today())
-			}
-			if err != nil {
+		if in.Status.Set {
+			if err := s.syncPayment(ctx, tx, u, cur, in.Status.V); err != nil {
 				return err
 			}
 		}
@@ -314,6 +324,23 @@ func (s *Server) updateInvoice(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	return writeJSON(w, 200, inv)
+}
+
+// syncPayment moves the invoice's linked payment forward when the invoice becomes sent or paid.
+func (s *Server) syncPayment(ctx context.Context, q querier, u int64, cur Invoice, status string) error {
+	if cur.PaymentID == nil || status == cur.Status {
+		return nil
+	}
+	var err error
+	switch status {
+	case "sent":
+		_, err = q.Exec(ctx, "UPDATE payments SET status = 'sent', updated_at = now() WHERE id = $1 AND user_id = $2 AND status = 'pending'",
+			*cur.PaymentID, u)
+	case "paid":
+		_, err = q.Exec(ctx, "UPDATE payments SET status = 'paid', paid_date = $3, updated_at = now() WHERE id = $1 AND user_id = $2 AND status <> 'paid'",
+			*cur.PaymentID, u, s.today())
+	}
+	return err
 }
 
 func (s *Server) deleteInvoice(w http.ResponseWriter, r *http.Request) error {
@@ -329,8 +356,20 @@ func (s *Server) invoicePDF(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	b, err := pdf.Render(pdf.Invoice{Number: inv.InvoiceNumber, Status: inv.Status, IssueDate: inv.IssueDate, DueDate: inv.DueDate,
-		From: inv.BillFrom, To: inv.BillTo, Lines: inv.LineItems, Subtotal: inv.Subtotal, Total: inv.Total, Notes: inv.Notes})
+	return s.writePDF(w, r, uid(r), inv)
+}
+
+func (s *Server) renderPDF(ctx context.Context, u int64, inv Invoice) ([]byte, error) {
+	var qr []byte
+	if err := s.DB.QueryRow(ctx, "SELECT duitnow_qr FROM settings WHERE user_id = $1", u).Scan(&qr); err != nil {
+		return nil, err
+	}
+	return pdf.Render(pdf.Invoice{Number: inv.InvoiceNumber, Status: inv.Status, IssueDate: inv.IssueDate, DueDate: inv.DueDate,
+		From: inv.BillFrom, To: inv.BillTo, Lines: inv.LineItems, Subtotal: inv.Subtotal, Total: inv.Total, Notes: inv.Notes, QR: qr})
+}
+
+func (s *Server) writePDF(w http.ResponseWriter, r *http.Request, u int64, inv Invoice) error {
+	b, err := s.renderPDF(r.Context(), u, inv)
 	if err != nil {
 		return err
 	}

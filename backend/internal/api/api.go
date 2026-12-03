@@ -10,7 +10,7 @@ import (
 	"math"
 	"mime"
 	"net/http"
-	"net/mail"
+	netmail "net/mail"
 	"strconv"
 	"strings"
 	"time"
@@ -19,6 +19,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/amierputra/freelance-tracker/backend/internal/mail"
 )
 
 type Server struct {
@@ -26,6 +28,9 @@ type Server struct {
 	Loc          *time.Location // "today" is computed here
 	CookieSecure bool
 	TrustProxy   bool
+	Mail         mail.Sender
+	MailMode     string // "smtp" or "log"
+	AppURL       string // public base URL used in emails, e.g. https://app.example.com
 	limiter      limiter
 }
 
@@ -85,6 +90,16 @@ func (s *Server) Handler() http.Handler {
 	priv("PATCH /api/invoices/{id}", s.updateInvoice)
 	priv("DELETE /api/invoices/{id}", s.deleteInvoice)
 	priv("GET /api/invoices/{id}/pdf", s.invoicePDF)
+	priv("POST /api/invoices/{id}/send", s.sendInvoice)
+	priv("POST /api/invoices/{id}/public-link/reset", s.resetPublicLink)
+
+	priv("GET /api/settings/duitnow-qr", s.getDuitNowQR)
+	priv("PUT /api/settings/duitnow-qr", s.putDuitNowQR)
+	priv("DELETE /api/settings/duitnow-qr", s.deleteDuitNowQR)
+
+	pub("GET /api/public/invoices/{token}", s.publicInvoice)
+	pub("GET /api/public/invoices/{token}/pdf", s.publicInvoicePDF)
+	pub("GET /api/public/invoices/{token}/duitnow-qr", s.publicDuitNowQR)
 
 	pub("/api/", func(w http.ResponseWriter, r *http.Request) error { return errNotFound })
 	return jsonOnly(mux)
@@ -303,7 +318,7 @@ func (e errs) email(key string, o *Opt[string], required, create bool) {
 	if _, bad := e[key]; bad || o.V == "" {
 		return
 	}
-	if a, err := mail.ParseAddress(o.V); err != nil || a.Address != o.V {
+	if a, err := netmail.ParseAddress(o.V); err != nil || a.Address != o.V {
 		e[key] = "Invalid email"
 	}
 	o.V = strings.ToLower(o.V)

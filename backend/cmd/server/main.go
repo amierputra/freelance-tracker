@@ -15,6 +15,7 @@ import (
 
 	"github.com/amierputra/freelance-tracker/backend/internal/api"
 	"github.com/amierputra/freelance-tracker/backend/internal/db"
+	"github.com/amierputra/freelance-tracker/backend/internal/mail"
 )
 
 func main() {
@@ -51,7 +52,20 @@ func run() error {
 	}
 	defer pool.Close()
 
-	srv := &api.Server{DB: pool, Loc: loc, CookieSecure: flag("COOKIE_SECURE"), TrustProxy: flag("TRUST_PROXY")}
+	port := env("PORT", "8080")
+	srv := &api.Server{DB: pool, Loc: loc, CookieSecure: flag("COOKIE_SECURE"), TrustProxy: flag("TRUST_PROXY"),
+		AppURL: env("APP_URL", "http://localhost:"+port), Mail: mail.Log{}, MailMode: "log"}
+	if host := os.Getenv("SMTP_HOST"); host != "" {
+		from := os.Getenv("SMTP_FROM")
+		if from == "" {
+			return errors.New("SMTP_FROM is required when SMTP_HOST is set")
+		}
+		srv.Mail = mail.SMTP{Host: host, Port: env("SMTP_PORT", "587"), Username: os.Getenv("SMTP_USERNAME"),
+			Password: os.Getenv("SMTP_PASSWORD"), From: from}
+		srv.MailMode = "smtp"
+	}
+	slog.Info("email", "mode", srv.MailMode)
+	go srv.RunReminders(ctx)
 	mux := http.NewServeMux()
 	mux.Handle("/api/", srv.Handler())
 	if dir := env("STATIC_DIR", "../frontend/dist"); isDir(dir) {
@@ -59,7 +73,7 @@ func run() error {
 		slog.Info("serving frontend", "dir", dir)
 	}
 
-	hs := &http.Server{Addr: ":" + env("PORT", "8080"), Handler: mux, ReadHeaderTimeout: 10 * time.Second}
+	hs := &http.Server{Addr: ":" + port, Handler: mux, ReadHeaderTimeout: 10 * time.Second}
 	errc := make(chan error, 1)
 	go func() { errc <- hs.ListenAndServe() }()
 	slog.Info("listening", "addr", hs.Addr)

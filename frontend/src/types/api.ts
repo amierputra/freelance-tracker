@@ -16,6 +16,10 @@ export interface Settings {
   invoiceNotes: string
   paymentTermsDays: number
   defaultHourlyRate: number
+  remindersEnabled: boolean
+  hasDuitNowQr: boolean
+  /** 'log' = the server prints emails instead of sending them (no SMTP set up). */
+  emailMode: 'smtp' | 'log'
 }
 
 export type ClientStatus = 'active' | 'inactive'
@@ -126,6 +130,26 @@ export type Invoice = InvoiceSummary & {
   notes: string
   billFrom: Party & { bankName: string, bankAccountName: string, bankAccountNumber: string }
   billTo: Party
+  publicToken: string
+  emails: InvoiceEmail[]
+}
+export interface InvoiceEmail { kind: 'invoice' | 'reminder', stage: string | null, toEmail: string, sentAt: string }
+
+/** What a client sees at /i/:token. */
+export interface PublicInvoice {
+  invoiceNumber: string
+  issueDate: ISODate
+  dueDate: ISODate | null
+  status: InvoiceStatus
+  overdue: boolean
+  subtotal: number
+  total: number
+  currency: string
+  lineItems: LineItem[]
+  notes: string
+  billFrom: Invoice['billFrom']
+  billTo: Party
+  hasDuitNowQr: boolean
 }
 
 export interface Badges { today: ISODate, overdueCount: number, overdueTotal: number }
@@ -163,6 +187,16 @@ export interface Dashboard {
   lateProjects: DashboardProject[]
   deadlinesThisWeek: DashboardProject[]
   collected: { month: string, total: number }[]
+  forecast: Forecast
+}
+export interface Forecast {
+  next30: number
+  next60: number
+  next90: number
+  overdue: number
+  undated: number
+  unbilled: number
+  weeks: { start: ISODate, total: number }[]
 }
 
 export interface Report {

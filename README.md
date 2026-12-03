@@ -59,6 +59,11 @@ npm run lint && npm test && npm run build
 | `COOKIE_SECURE` | `false` | Set `true` behind HTTPS |
 | `TRUST_PROXY` | off | Set `1` to use `X-Forwarded-For` for the login rate limit |
 | `STATIC_DIR` | `../frontend/dist` | Built frontend, served with SPA fallback |
+| `APP_URL` | `http://localhost:$PORT` | Public address of the app, used for invoice links in emails |
+| `SMTP_HOST` | (unset) | Mail server. Unset: emails are printed to the log instead of sent |
+| `SMTP_PORT` | `587` | `587` uses STARTTLS, `465` uses TLS |
+| `SMTP_USERNAME` / `SMTP_PASSWORD` | (unset) | Mail server login |
+| `SMTP_FROM` | (required with `SMTP_HOST`) | Sender address, e.g. `invoices@yourdomain.com`. Replies go to your business email |
 
 ## Production
 

@@ -47,6 +47,7 @@ type Invoice struct {
 	Lines                     []LineItem
 	Subtotal, Total           float64
 	Notes                     string
+	QR                        []byte // DuitNow QR image (PNG or JPEG), printed beside the payment details
 }
 
 const (
@@ -184,9 +185,9 @@ func Render(inv Invoice) ([]byte, error) {
 	d.font(true, 8, muted)
 	d.text(margin, d.y, "BILL TO", false)
 	metaX := 360.0
-	meta := [][2]string{{"Invoice no.", inv.Number}, {"Issue date", longDate(inv.IssueDate)}}
+	meta := [][2]string{{"Invoice no.", inv.Number}, {"Issue date", LongDate(inv.IssueDate)}}
 	if inv.DueDate != nil {
-		meta = append(meta, [2]string{"Due date", longDate(*inv.DueDate)})
+		meta = append(meta, [2]string{"Due date", LongDate(*inv.DueDate)})
 	}
 	my := d.y
 	for _, m := range meta {
@@ -252,8 +253,14 @@ func Render(inv Invoice) ([]byte, error) {
 			rows = append(rows, b)
 		}
 	}
-	if len(rows) > 0 {
-		d.need(30 + float64(len(rows))*15)
+	if len(rows) > 0 || len(inv.QR) > 0 {
+		const qr = 96.0
+		h := 30 + float64(len(rows))*15
+		if len(inv.QR) > 0 {
+			h = max(h, qr+30)
+		}
+		d.need(h)
+		top := d.y
 		d.font(true, 8, muted)
 		d.text(margin, d.y, "PAYMENT DETAILS", false)
 		d.y += 16
@@ -264,7 +271,18 @@ func Render(inv Invoice) ([]byte, error) {
 			d.text(margin+95, d.y, b[1], false)
 			d.y += 15
 		}
-		d.y += 20
+		if len(inv.QR) > 0 {
+			img, err := gopdf.ImageHolderByBytes(inv.QR)
+			if err == nil {
+				err = d.ImageByHolder(img, right-qr, top, &gopdf.Rect{W: qr, H: qr})
+			}
+			if err != nil {
+				return nil, fmt.Errorf("duitnow qr: %w", err)
+			}
+			d.font(false, 8, muted)
+			d.text(right-qr/2-d.width("Scan to pay (DuitNow)")/2, top+qr+6, "Scan to pay (DuitNow)", false)
+		}
+		d.y = top + h - 10
 	}
 
 	// Notes.
@@ -298,7 +316,7 @@ func nonEmpty(in []string) []string {
 	return out
 }
 
-func longDate(s string) string {
+func LongDate(s string) string {
 	t, err := time.Parse(time.DateOnly, s)
 	if err != nil {
 		return s
