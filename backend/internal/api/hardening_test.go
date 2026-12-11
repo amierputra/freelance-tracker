@@ -40,9 +40,9 @@ func TestPublicTokenRateLimit(t *testing.T) {
 	for range maxFails {
 		anon.call("GET", "/api/public/invoices/"+strings.Repeat("0", 64), nil, 404)
 	}
-	// Blocked even for a valid token, and on every public endpoint.
-	anon.call("GET", "/api/public/invoices/"+inv["publicToken"].(string), nil, 429)
+	// Misses are refused on every public endpoint; a valid token is still served.
 	anon.call("GET", "/api/public/invoices/"+strings.Repeat("0", 64)+"/pdf", nil, 429)
+	anon.call("GET", "/api/public/invoices/"+inv["publicToken"].(string), nil, 200)
 }
 
 func TestSendRateLimit(t *testing.T) {

@@ -303,18 +303,18 @@ type PublicInvoice struct {
 
 // byToken finds an invoice by its public token; the token is the only credential.
 func (s *Server) byToken(r *http.Request) (Invoice, int64, error) {
-	key := "token:" + s.clientIP(r)
-	if s.limiter.blocked(key) {
-		return Invoice{}, 0, httpErr(429, "Too many requests. Try again in a few minutes.")
-	}
-	token := r.PathValue("token")
-	if len(token) != 64 {
-		s.limiter.fail(key)
-		return Invoice{}, 0, errNotFound
-	}
 	var u, id int64
-	if err := s.DB.QueryRow(r.Context(), "SELECT user_id, id FROM invoices WHERE public_token = $1", token).Scan(&u, &id); err != nil {
-		s.limiter.fail(key) // only misses count, so real clients viewing their invoice are never throttled
+	token := r.PathValue("token")
+	err := errNotFound
+	if len(token) == 64 {
+		err = s.DB.QueryRow(r.Context(), "SELECT user_id, id FROM invoices WHERE public_token = $1", token).Scan(&u, &id)
+	}
+	if err != nil { // only misses are counted or refused, so a valid token is always served
+		if key := "token:" + s.clientIP(r); s.limiter.blocked(key) {
+			return Invoice{}, 0, httpErr(429, "Too many requests. Try again in a few minutes.")
+		} else {
+			s.limiter.fail(key)
+		}
 		return Invoice{}, 0, err
 	}
 	inv, err := s.invoiceFor(r.Context(), s.DB, u, id)
