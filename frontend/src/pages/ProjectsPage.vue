@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import type { ProjectListItem, ProjectStatus } from '@/types/api'
-import { Briefcase, Plus } from 'lucide-vue-next'
+import { Briefcase, CalendarClock, Clock, Plus } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
-import { useRouter } from 'vue-router'
 import EmptyState from '@/components/EmptyState.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import PageState from '@/components/PageState.vue'
@@ -11,9 +10,8 @@ import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useApi } from '@/composables/useApi'
 import { useBadges } from '@/composables/useBadges'
-import { daysBetween, formatDate, hours, money, plural, projectStatus } from '@/lib/format'
+import { daysBetween, formatDate, hours, initials, money, plural, projectStatus } from '@/lib/format'
 
-const router = useRouter()
 const { badges } = useBadges()
 const { data, error, refresh } = useApi<ProjectListItem[]>('/projects')
 const filter = ref<'active' | 'done' | 'all'>('active')
@@ -23,10 +21,10 @@ const visible = computed(() => (data.value ?? []).filter(p =>
 
 function deadline(p: ProjectListItem) {
   if (!p.deadline)
-    return { text: '—', late: false }
+    return { text: 'No deadline', late: false }
   const today = badges.value?.today
   const late = !!today && p.deadline < today && ACTIVE.includes(p.status) && p.status !== 'lead'
-  return { text: late ? `${plural(daysBetween(p.deadline, today!), 'day')} late` : formatDate(p.deadline), late }
+  return { text: late ? `${plural(daysBetween(p.deadline, today!), 'day')} late` : `Due ${formatDate(p.deadline)}`, late }
 }
 </script>
 
@@ -42,15 +40,15 @@ function deadline(p: ProjectListItem) {
       </template>
     </PageHeader>
 
-    <Tabs v-model="filter" class="mb-4">
+    <Tabs v-model="filter" class="mb-5">
       <TabsList>
-        <TabsTrigger value="active" class="px-3">
+        <TabsTrigger value="active">
           Active
         </TabsTrigger>
-        <TabsTrigger value="done" class="px-3">
-          Completed & cancelled
+        <TabsTrigger value="done">
+          Completed &amp; cancelled
         </TabsTrigger>
-        <TabsTrigger value="all" class="px-3">
+        <TabsTrigger value="all">
           All
         </TabsTrigger>
       </TabsList>
@@ -67,50 +65,56 @@ function deadline(p: ProjectListItem) {
           </Button>
         </EmptyState>
       </div>
-      <div v-else class="card overflow-hidden">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>Project</th>
-              <th class="hidden sm:table-cell">
-                Status
-              </th>
-              <th class="hidden md:table-cell">
-                Deadline
-              </th>
-              <th class="hidden text-right! lg:table-cell">
-                Hours
-              </th>
-              <th class="text-right!">
-                Owed
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="p in visible" :key="p.id" class="cursor-pointer" @click="router.push(`/projects/${p.id}`)">
-              <td class="max-w-0 w-1/2">
-                <RouterLink :to="`/projects/${p.id}`" class="block truncate font-medium max-sm:line-clamp-2 max-sm:whitespace-normal" @click.stop>
-                  {{ p.title }}
-                </RouterLink>
-                <span class="block truncate text-[13px] text-muted-foreground">{{ p.clientName }}<span class="max-sm:hidden"> · {{ p.pricingType === 'hourly' ? `${money(p.amount)} / h` : money(p.amount) }}</span></span>
-              </td>
-              <td class="hidden sm:table-cell">
+
+      <!-- Studio Focus Project Cards Grid -->
+      <ul v-else class="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+        <li v-for="p in visible" :key="p.id">
+          <RouterLink
+            :to="`/projects/${p.id}`"
+            class="flex h-full flex-col justify-between gap-4 p-5 hover:border-primary/40"
+            :class="p.overdue ? 'focus-card-urgent' : 'focus-card'"
+          >
+            <div>
+              <div class="flex items-start justify-between gap-2">
+                <span class="grid size-9 shrink-0 place-items-center rounded-2xl bg-primary-soft font-display text-xs font-bold text-primary">
+                  {{ initials(p.clientName) }}
+                </span>
                 <StatusPill v-bind="projectStatus[p.status]" />
-              </td>
-              <td class="hidden whitespace-nowrap md:table-cell" :class="deadline(p).late ? 'font-medium text-overdue' : 'text-muted-foreground'">
-                {{ deadline(p).text }}
-              </td>
-              <td class="num hidden text-muted-foreground lg:table-cell">
-                {{ p.pricingType === 'hourly' ? hours(p.hoursLogged) : '—' }}
-              </td>
-              <td class="num">
-                <span :class="p.owed ? 'font-semibold' : 'text-muted-foreground'">{{ money(p.owed) }}</span>
-                <span v-if="p.overdue" class="block text-[13px] font-medium text-overdue">{{ money(p.overdue) }} overdue</span>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+              </div>
+              <h2 class="mt-3.5 line-clamp-2 font-display text-base font-bold tracking-[-0.02em]">
+                {{ p.title }}
+              </h2>
+              <p class="mt-0.5 truncate text-xs text-muted-foreground">
+                {{ p.clientName }} · {{ p.pricingType === 'hourly' ? `${money(p.amount)} / h` : money(p.amount) }}
+              </p>
+            </div>
+
+            <div class="flex items-end justify-between gap-3 border-t pt-3.5">
+              <div class="flex flex-col gap-1 text-xs">
+                <span class="inline-flex items-center gap-1.5" :class="deadline(p).late ? 'font-semibold text-overdue' : 'text-muted-foreground'">
+                  <CalendarClock class="size-3.5 shrink-0" aria-hidden="true" />
+                  {{ deadline(p).text }}
+                </span>
+                <span v-if="p.pricingType === 'hourly'" class="inline-flex items-center gap-1.5 text-muted-foreground">
+                  <Clock class="size-3.5 shrink-0" aria-hidden="true" />
+                  {{ hours(p.hoursLogged) }} logged
+                </span>
+              </div>
+              <div class="text-right">
+                <p class="text-[10px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+                  Owed
+                </p>
+                <p class="money text-sm font-semibold" :class="p.owed ? 'text-foreground' : 'text-muted-foreground'">
+                  {{ money(p.owed) }}
+                </p>
+                <p v-if="p.overdue" class="money text-[11px] font-semibold text-overdue">
+                  {{ money(p.overdue) }} late
+                </p>
+              </div>
+            </div>
+          </RouterLink>
+        </li>
+      </ul>
     </PageState>
   </div>
 </template>

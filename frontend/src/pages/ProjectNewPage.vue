@@ -82,12 +82,12 @@ function onClientCreated(c: { id: number }) {
 </script>
 
 <template>
-  <div class="max-w-3xl">
+  <div class="mx-auto max-w-3xl">
     <PageHeader title="New project" description="The basics, how you charge, and when the money comes in." :back="{ to: '/projects', label: 'Projects' }" />
 
-    <form class="grid gap-4" novalidate @submit.prevent="submit">
-      <section class="card grid gap-4 p-4 sm:p-6">
-        <h2 class="font-semibold">
+    <form class="grid gap-5" novalidate @submit.prevent="submit">
+      <section class="card grid gap-4 p-5 sm:p-6">
+        <h2 class="font-display text-base font-bold tracking-[-0.02em]">
           Details
         </h2>
         <Field v-slot="f" label="Client" :error="errors.clientId">
@@ -119,46 +119,46 @@ function onClientCreated(c: { id: number }) {
         </div>
       </section>
 
-      <section class="card grid gap-4 p-4 sm:p-6">
-        <h2 class="font-semibold">
+      <section class="card grid gap-4 p-5 sm:p-6">
+        <h2 class="font-display text-base font-bold tracking-[-0.02em]">
           Pricing
         </h2>
-        <div role="radiogroup" aria-label="Pricing type" class="grid gap-2 sm:grid-cols-2">
+        <div role="radiogroup" aria-label="Pricing type" class="grid gap-3 sm:grid-cols-2">
           <label
             v-for="o in [{ v: 'fixed', t: 'Fixed price', d: 'One total for the whole project' }, { v: 'hourly', t: 'Hourly rate', d: 'Log time, then bill it' }]"
             :key="o.v"
-            class="flex cursor-pointer gap-3 rounded-lg border p-3 transition-colors has-checked:border-foreground has-focus-visible:ring-3 has-focus-visible:ring-ring/25"
+            class="flex cursor-pointer gap-3 rounded-2xl border p-4 transition-all has-checked:border-primary has-checked:bg-primary-soft/50 has-focus-visible:ring-3 has-focus-visible:ring-ring/25"
           >
-            <input v-model="form.pricingType" type="radio" name="pricing" :value="o.v" class="mt-0.5 accent-current">
+            <input v-model="form.pricingType" type="radio" name="pricing" :value="o.v" class="mt-0.5 accent-primary">
             <span>
-              <span class="block text-sm font-medium">{{ o.t }}</span>
-              <span class="block text-[13px] text-muted-foreground">{{ o.d }}</span>
+              <span class="block text-sm font-semibold">{{ o.t }}</span>
+              <span class="block text-xs text-muted-foreground">{{ o.d }}</span>
             </span>
           </label>
         </div>
         <Field v-slot="f" :label="form.pricingType === 'fixed' ? 'Total amount' : 'Hourly rate'" hint="Leave at 0 if it's still a lead without a price." :error="errors.amount">
-          <div class="sm:w-60">
+          <div class="sm:w-64">
             <MoneyInput :id="f.id" v-model="form.amount" :per-hour="form.pricingType === 'hourly'" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
           </div>
         </Field>
       </section>
 
-      <section class="card grid gap-4 p-4 sm:p-6">
+      <section class="card grid gap-4 p-5 sm:p-6">
         <div class="flex flex-wrap items-baseline justify-between gap-2">
           <div>
-            <h2 class="font-semibold">
+            <h2 class="font-display text-base font-bold tracking-[-0.02em]">
               Payment schedule
             </h2>
-            <p class="text-[13px] text-muted-foreground">
+            <p class="mt-0.5 text-xs text-muted-foreground">
               {{ form.pricingType === 'hourly' ? 'Optional. Hourly projects are usually billed from logged time.' : 'Deposit, milestones, final payment. You can add these later too.' }}
             </p>
           </div>
-          <Button v-if="form.pricingType === 'fixed' && form.amount > 0 && !schedule.length" type="button" variant="link" @click="addRow('split')">
+          <Button v-if="form.pricingType === 'fixed' && form.amount > 0 && !schedule.length" type="button" variant="secondary" size="sm" @click="addRow('split')">
             Split 50 / 50
           </Button>
         </div>
         <ul v-if="schedule.length" class="grid gap-3">
-          <li v-for="(p, i) in schedule" :key="i" class="grid grid-cols-2 items-end gap-2 rounded-lg border p-3 sm:grid-cols-[1fr_9rem_10rem_auto] sm:border-0 sm:p-0">
+          <li v-for="(p, i) in schedule" :key="i" class="grid grid-cols-2 items-end gap-2.5 rounded-2xl border p-3.5 sm:grid-cols-[1fr_9rem_10rem_auto] sm:border-0 sm:p-0">
             <Field v-slot="f" label="Label" class="col-span-2 sm:col-span-1" :error="errors[`payments.${i}.label`]">
               <Input :id="f.id" v-model="p.label" />
             </Field>
@@ -177,7 +177,7 @@ function onClientCreated(c: { id: number }) {
           <Button type="button" variant="outline" size="sm" @click="addRow()">
             <Plus />Add payment
           </Button>
-          <p v-if="form.pricingType === 'fixed' && schedule.length" class="text-sm tabular-nums" :class="remaining ? 'text-muted-foreground' : 'text-paid'">
+          <p v-if="form.pricingType === 'fixed' && schedule.length" class="money text-xs font-medium" :class="remaining ? 'text-muted-foreground' : 'text-paid'">
             {{ money(scheduled) }} of {{ money(form.amount) }} scheduled<template v-if="remaining > 0">
               · {{ money(remaining) }} left
             </template>

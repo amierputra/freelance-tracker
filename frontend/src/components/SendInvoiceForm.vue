@@ -42,7 +42,7 @@ async function send() {
 <template>
   <FormPanel v-model:open="open" :title="`Send ${invoice.invoiceNumber}`" description="Emails the PDF and a link where your client can view it and pay.">
     <FormBody submit-label="Send invoice" :busy="busy === 'send'" @submit="send" @cancel="open = false">
-      <p v-if="settings?.emailMode === 'log'" class="rounded-md border border-dashed px-3 py-2 text-[13px] text-muted-foreground">
+      <p v-if="settings?.emailMode === 'log'" class="rounded-2xl border border-dashed bg-muted/40 px-4 py-3 text-xs text-muted-foreground">
         Email isn't set up on this server yet, so the message is written to the server log instead of being delivered.
       </p>
       <Field v-slot="f" label="To" :error="errors.to">

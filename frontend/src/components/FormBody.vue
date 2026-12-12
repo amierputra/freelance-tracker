@@ -11,7 +11,7 @@ defineEmits<{ submit: [], cancel: [] }>()
     <div class="grid flex-1 content-start gap-4 px-5 py-5 sm:px-6">
       <slot />
     </div>
-    <div class="sticky bottom-0 flex justify-end gap-2 border-t bg-background px-5 py-3 sm:px-6">
+    <div class="sticky bottom-0 flex justify-end gap-2 border-t bg-card px-5 py-3.5 sm:px-6">
       <Button type="button" variant="ghost" @click="$emit('cancel')">
         Cancel
       </Button>

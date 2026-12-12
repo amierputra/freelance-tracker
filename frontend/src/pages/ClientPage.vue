@@ -62,7 +62,7 @@ async function remove() {
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger as-child>
-              <Button variant="ghost" size="icon" aria-label="More actions">
+              <Button variant="outline" size="icon" aria-label="More actions">
                 <Ellipsis />
               </Button>
             </DropdownMenuTrigger>
@@ -79,37 +79,44 @@ async function remove() {
         </template>
       </PageHeader>
 
-      <div class="grid gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
+      <div class="grid gap-6 lg:grid-cols-[20rem_minmax(0,1fr)]">
         <aside class="grid content-start gap-4">
-          <section class="card grid grid-cols-3 divide-x lg:grid-cols-1 lg:divide-x-0 lg:divide-y" aria-label="Totals">
-            <div class="px-4 py-3">
-              <p class="eyebrow">
-                Owed
+          <!-- Client Wallet Summary -->
+          <section class="wallet-card p-5" aria-label="Totals">
+            <div class="relative z-[1]">
+              <p class="text-[11px] font-semibold uppercase tracking-[0.08em] text-white/70">
+                Currently owed
               </p>
-              <p class="mt-0.5 text-lg font-semibold tracking-[-0.02em] tabular-nums">
+              <p class="mt-1 font-display text-3xl font-bold tracking-[-0.03em] tabular-nums">
                 {{ money(client.owed) }}
               </p>
             </div>
-            <div class="px-4 py-3">
-              <p class="eyebrow">
-                Overdue
-              </p>
-              <p class="mt-0.5 text-lg font-semibold tracking-[-0.02em] tabular-nums" :class="client.overdue ? 'text-overdue' : 'text-muted-foreground'">
-                {{ money(client.overdue) }}
-              </p>
-            </div>
-            <div class="px-4 py-3">
-              <p class="eyebrow">
-                Paid
-              </p>
-              <p class="mt-0.5 text-lg font-semibold tracking-[-0.02em] tabular-nums">
-                {{ money(client.paid) }}
-              </p>
+            <div class="relative z-[1] mt-5 grid grid-cols-2 gap-3 border-t border-white/15 pt-4">
+              <div>
+                <p class="text-[11px] text-white/65">
+                  Overdue
+                </p>
+                <p class="money mt-0.5 text-sm font-semibold" :style="{ color: client.overdue ? 'var(--wallet-alert)' : 'rgb(255 255 255 / 0.85)' }">
+                  {{ money(client.overdue) }}
+                </p>
+              </div>
+              <div>
+                <p class="text-[11px] text-white/65">
+                  Paid total
+                </p>
+                <p class="money mt-0.5 text-sm font-semibold" :style="{ color: 'var(--wallet-accent)' }">
+                  {{ money(client.paid) }}
+                </p>
+              </div>
             </div>
           </section>
-          <section class="card grid gap-2 p-4 text-sm" aria-label="Contact">
-            <a v-if="client.email" :href="`mailto:${client.email}`" class="link flex items-center gap-2 truncate pointer-coarse:py-2.5"><Mail class="size-4 shrink-0 text-muted-foreground" />{{ client.email }}</a>
-            <a v-if="client.phone" :href="`tel:${client.phone}`" class="link flex items-center gap-2 pointer-coarse:py-2.5"><Phone class="size-4 shrink-0 text-muted-foreground" />{{ client.phone }}</a>
+
+          <section class="card grid gap-2.5 p-5 text-sm" aria-label="Contact">
+            <p class="section-kicker">
+              Contact
+            </p>
+            <a v-if="client.email" :href="`mailto:${client.email}`" class="flex items-center gap-2.5 truncate rounded-xl bg-muted/50 px-3 py-2 text-sm font-medium transition-colors hover:bg-primary-soft hover:text-primary"><Mail class="size-4 shrink-0 text-primary" />{{ client.email }}</a>
+            <a v-if="client.phone" :href="`tel:${client.phone}`" class="flex items-center gap-2.5 rounded-xl bg-muted/50 px-3 py-2 text-sm font-medium transition-colors hover:bg-primary-soft hover:text-primary"><Phone class="size-4 shrink-0 text-primary" />{{ client.phone }}</a>
             <p v-if="!client.email && !client.phone" class="text-muted-foreground">
               No contact details.
             </p>
@@ -121,9 +128,11 @@ async function remove() {
 
         <div class="grid content-start gap-6">
           <section class="card overflow-hidden" aria-labelledby="projects-h">
-            <h2 id="projects-h" class="border-b px-4 py-3 font-semibold">
-              Projects
-            </h2>
+            <div class="border-b px-5 py-4">
+              <h2 id="projects-h" class="font-display text-base font-bold tracking-[-0.02em]">
+                Projects
+              </h2>
+            </div>
             <EmptyState v-if="!client.projects.length" :icon="Briefcase" title="No projects yet" description="Start a project to schedule payments and invoices.">
               <Button as-child>
                 <RouterLink :to="`/projects/new?clientId=${client.id}`">
@@ -144,14 +153,14 @@ async function remove() {
               <tbody>
                 <tr v-for="p in client.projects" :key="p.id">
                   <td>
-                    <RouterLink :to="`/projects/${p.id}`" class="font-medium hover:underline">
+                    <RouterLink :to="`/projects/${p.id}`" class="font-semibold hover:text-primary hover:underline">
                       {{ p.title }}
                     </RouterLink>
                   </td>
                   <td><StatusPill v-bind="projectStatus[p.status]" /></td>
                   <td class="num">
                     <span :class="p.owed ? 'font-semibold' : 'text-muted-foreground'">{{ money(p.owed) }}</span>
-                    <span v-if="p.overdue" class="block text-[13px] font-medium text-overdue">{{ money(p.overdue) }} overdue</span>
+                    <span v-if="p.overdue" class="block text-xs font-semibold text-overdue">{{ money(p.overdue) }} overdue</span>
                   </td>
                 </tr>
               </tbody>
@@ -159,9 +168,11 @@ async function remove() {
           </section>
 
           <section class="card overflow-hidden" aria-labelledby="invoices-h">
-            <h2 id="invoices-h" class="border-b px-4 py-3 font-semibold">
-              Invoices
-            </h2>
+            <div class="border-b px-5 py-4">
+              <h2 id="invoices-h" class="font-display text-base font-bold tracking-[-0.02em]">
+                Invoices
+              </h2>
+            </div>
             <EmptyState v-if="!client.invoices.length" :icon="FileText" title="No invoices yet" description="Generate one from a project payment." />
             <table v-else class="data-table">
               <thead>
@@ -177,16 +188,16 @@ async function remove() {
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="i in client.invoices" :key="i.id" :class="i.overdue && 'bg-overdue/5'">
+                <tr v-for="i in client.invoices" :key="i.id" :class="i.overdue && 'bg-overdue-soft/45'">
                   <td>
-                    <RouterLink :to="`/invoices/${i.id}`" class="font-mono text-[13px] hover:underline">
+                    <RouterLink :to="`/invoices/${i.id}`" class="font-mono text-[13px] font-semibold text-primary hover:underline">
                       {{ i.invoiceNumber }}
                     </RouterLink>
                   </td>
-                  <td class="hidden text-muted-foreground sm:table-cell">
+                  <td class="hidden text-[13px] text-muted-foreground sm:table-cell">
                     {{ formatDate(i.issueDate) }}
                   </td>
-                  <td class="num font-medium">
+                  <td class="num font-semibold">
                     {{ money(i.total) }}
                   </td>
                   <td><StatusPill v-bind="invoiceTone(i)" /></td>

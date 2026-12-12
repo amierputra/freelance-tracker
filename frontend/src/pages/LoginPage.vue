@@ -35,11 +35,11 @@ async function submit() {
       <Field v-slot="f" label="Password" :error="errors.password">
         <Input :id="f.id" v-model="form.password" type="password" autocomplete="current-password" required :aria-invalid="f.invalid" />
       </Field>
-      <Button type="submit" class="mt-2 h-10" :disabled="busy === 'login'">
+      <Button type="submit" size="lg" class="mt-2" :disabled="busy === 'login'">
         {{ busy === 'login' ? 'Signing in…' : 'Sign in' }}
       </Button>
     </form>
-    <p class="mt-6 text-sm text-muted-foreground">
+    <p class="mt-6 text-center text-sm text-muted-foreground">
       New here? <RouterLink to="/signup" class="link font-medium">
         Create an account
       </RouterLink>

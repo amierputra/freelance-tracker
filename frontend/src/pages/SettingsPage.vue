@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Settings, User } from '@/types/api'
-import { Building2, Download, ImageUp, KeyRound, Landmark, Monitor, Moon, Palette, Receipt, Sun, Trash2, UserRound } from 'lucide-vue-next'
+import { Building2, Check, Download, ImageUp, KeyRound, Landmark, Monitor, Moon, Palette, Receipt, Sun, Trash2, UserRound } from 'lucide-vue-next'
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Field from '@/components/Field.vue'
@@ -10,7 +10,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import { colorMode } from '@/composables/ui'
+import { colorMode, PALETTES, themePalette } from '@/composables/ui'
 import { useAction } from '@/composables/useAction'
 import { useApi } from '@/composables/useApi'
 import { useSession } from '@/composables/useSession'
@@ -22,7 +22,7 @@ const SECTIONS = [
   { key: 'bank', label: 'Bank details', icon: Landmark, description: 'Where clients pay you. Printed on every invoice and shown on the client link.' },
   { key: 'invoicing', label: 'Invoicing', icon: Receipt, description: 'Numbering, payment terms, reminders and the note at the bottom of every invoice.' },
   { key: 'export', label: 'Export', icon: Download, description: 'Download your data as CSV, for your accountant or a spreadsheet.' },
-  { key: 'appearance', label: 'Appearance', icon: Palette, description: 'Light, dark, or follow your device.' },
+  { key: 'appearance', label: 'Appearance', icon: Palette, description: 'Choose your theme palette and light or dark mode.' },
 ] as const
 type SectionKey = typeof SECTIONS[number]['key']
 
@@ -53,9 +53,9 @@ async function saveSettings() {
     settings.value = s
 }
 
-// --- DuitNow QR (saved on upload, separate from the bank form) ---
+// --- DuitNow QR ---
 const qrInput = ref<HTMLInputElement>()
-const qrVersion = ref(0) // busts the cached preview after a new upload
+const qrVersion = ref(0)
 async function uploadQR(e: Event) {
   const file = (e.target as HTMLInputElement).files?.[0]
   ;(e.target as HTMLInputElement).value = ''
@@ -128,20 +128,20 @@ const sectionOptions = SECTIONS.map(s => ({ value: s.key as string, label: s.lab
 
 <template>
   <div>
-    <PageHeader title="Settings" />
+    <PageHeader title="Settings" description="Manage your studio details, banking, invoicing and look." />
 
-    <div class="grid gap-6 md:grid-cols-[12rem_minmax(0,1fr)] lg:gap-10">
+    <div class="grid gap-6 md:grid-cols-[13.5rem_minmax(0,1fr)] lg:gap-10">
       <!-- Section nav -->
       <nav aria-label="Settings sections" class="hidden md:block">
-        <ul class="grid gap-0.5">
+        <ul class="card grid gap-1 p-2">
           <li v-for="s in SECTIONS" :key="s.key">
             <RouterLink
               :to="`/settings/${s.key}`"
-              class="flex h-9 items-center gap-2.5 rounded-md px-2.5 text-sm font-medium transition-colors"
-              :class="section.key === s.key ? 'bg-accent text-foreground' : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground'"
+              class="flex h-10 items-center gap-2.5 rounded-full px-3.5 text-sm font-medium transition-all"
+              :class="section.key === s.key ? 'bg-foreground text-background font-semibold shadow-xs' : 'text-muted-foreground hover:bg-accent hover:text-foreground'"
               :aria-current="section.key === s.key ? 'page' : undefined"
             >
-              <component :is="s.icon" class="size-4" :class="section.key === s.key && 'text-cobalt'" aria-hidden="true" />{{ s.label }}
+              <component :is="s.icon" class="size-4" aria-hidden="true" />{{ s.label }}
             </RouterLink>
           </li>
         </ul>
@@ -150,19 +150,19 @@ const sectionOptions = SECTIONS.map(s => ({ value: s.key as string, label: s.lab
         <NativeSelect :model-value="section.key as string" :options="sectionOptions" aria-label="Settings section" @update:model-value="(v) => router.push(`/settings/${v}`)" />
       </div>
 
-      <div class="grid max-w-2xl content-start gap-4">
+      <div class="grid max-w-2xl content-start gap-5">
         <div>
-          <h2 class="text-lg font-semibold tracking-[-0.01em]">
+          <h2 class="font-display text-xl font-bold tracking-[-0.02em]">
             {{ section.label }}
           </h2>
-          <p class="text-sm text-muted-foreground">
+          <p class="mt-0.5 text-sm text-muted-foreground">
             {{ section.description }}
           </p>
         </div>
 
         <!-- Profile -->
         <template v-if="section.key === 'profile'">
-          <form class="card grid gap-4 p-4 sm:p-5" novalidate @submit.prevent="saveProfile">
+          <form class="card grid gap-4 p-5 sm:p-6" novalidate @submit.prevent="saveProfile">
             <Field v-slot="f" label="Name" :error="errors.name">
               <Input :id="f.id" v-model="profile.name" autocomplete="name" :aria-invalid="f.invalid" />
             </Field>
@@ -175,9 +175,9 @@ const sectionOptions = SECTIONS.map(s => ({ value: s.key as string, label: s.lab
               </Button>
             </div>
           </form>
-          <form class="card grid gap-4 p-4 sm:p-5" novalidate @submit.prevent="changePassword">
-            <h3 class="flex items-center gap-2 font-medium">
-              <KeyRound class="size-4 text-muted-foreground" aria-hidden="true" />Change password
+          <form class="card grid gap-4 p-5 sm:p-6" novalidate @submit.prevent="changePassword">
+            <h3 class="flex items-center gap-2 font-display text-base font-bold tracking-[-0.01em]">
+              <KeyRound class="size-4 text-primary" aria-hidden="true" />Change password
             </h3>
             <div class="grid gap-4 sm:grid-cols-2">
               <Field v-slot="f" label="Current password" :error="errors.currentPassword">
@@ -196,7 +196,7 @@ const sectionOptions = SECTIONS.map(s => ({ value: s.key as string, label: s.lab
         </template>
 
         <!-- Settings-backed sections -->
-        <form v-else-if="fields.length && settings" class="card grid gap-4 p-4 sm:p-5" novalidate @submit.prevent="saveSettings">
+        <form v-else-if="fields.length && settings" class="card grid gap-4 p-5 sm:p-6" novalidate @submit.prevent="saveSettings">
           <template v-if="section.key === 'business'">
             <Field v-slot="f" label="Business name" :error="errors.businessName">
               <Input :id="f.id" v-model="form.businessName" autocomplete="organization" :aria-invalid="f.invalid" />
@@ -226,15 +226,15 @@ const sectionOptions = SECTIONS.map(s => ({ value: s.key as string, label: s.lab
                 <Input :id="f.id" v-model="form.bankAccountNumber" inputmode="numeric" :aria-invalid="f.invalid" />
               </Field>
             </div>
-            <div class="grid gap-2 border-t pt-4">
-              <p class="text-sm font-medium">
+            <div class="grid gap-2.5 border-t pt-4">
+              <p class="text-sm font-semibold">
                 DuitNow QR <span class="font-normal text-muted-foreground">(optional)</span>
               </p>
-              <p class="text-[13px] text-muted-foreground">
+              <p class="text-xs text-muted-foreground">
                 Save the DuitNow QR from your banking app and upload it here. It's printed on invoices and shown on the client link, so clients can scan and pay.
               </p>
               <div class="mt-1 flex flex-wrap items-center gap-4">
-                <img v-if="settings.hasDuitNowQr" :src="`/api/settings/duitnow-qr?v=${qrVersion}`" alt="Your DuitNow QR" class="size-24 rounded-md border bg-white object-contain p-1">
+                <img v-if="settings.hasDuitNowQr" :src="`/api/settings/duitnow-qr?v=${qrVersion}`" alt="Your DuitNow QR" class="size-24 rounded-2xl border bg-white object-contain p-1.5 shadow-xs">
                 <div class="flex flex-wrap gap-2">
                   <input ref="qrInput" type="file" accept="image/png,image/jpeg" class="sr-only" tabindex="-1" aria-hidden="true" @change="uploadQR">
                   <Button type="button" variant="outline" :disabled="busy === 'qr'" @click="qrInput?.click()">
@@ -245,7 +245,7 @@ const sectionOptions = SECTIONS.map(s => ({ value: s.key as string, label: s.lab
                   </Button>
                 </div>
               </div>
-              <p v-if="errors.image" class="text-[13px] text-overdue" role="alert">
+              <p v-if="errors.image" class="text-xs font-medium text-overdue" role="alert">
                 {{ errors.image }}
               </p>
             </div>
@@ -269,35 +269,35 @@ const sectionOptions = SECTIONS.map(s => ({ value: s.key as string, label: s.lab
             <Field v-slot="f" label="Default invoice notes" hint="Printed at the bottom of every invoice, e.g. payment instructions." :error="errors.invoiceNotes">
               <Textarea :id="f.id" v-model="form.invoiceNotes" :rows="3" :aria-describedby="f.describedby" />
             </Field>
-            <label class="flex cursor-pointer items-start gap-3 rounded-lg border p-3 has-checked:border-foreground has-focus-visible:ring-3 has-focus-visible:ring-ring/25">
-              <input v-model="form.remindersEnabled" type="checkbox" class="mt-0.5 size-4 shrink-0 accent-current">
+            <label class="flex cursor-pointer items-start gap-3 rounded-2xl border p-4 transition-all has-checked:border-primary has-checked:bg-primary-soft/45 has-focus-visible:ring-3 has-focus-visible:ring-ring/25">
+              <input v-model="form.remindersEnabled" type="checkbox" class="mt-0.5 size-4 shrink-0 accent-primary">
               <span>
-                <span class="block text-sm font-medium">Email payment reminders</span>
-                <span class="mt-0.5 block text-[13px] text-muted-foreground">
+                <span class="block text-sm font-semibold">Email payment reminders</span>
+                <span class="mt-0.5 block text-xs text-muted-foreground">
                   For sent invoices: 3 days before the due date, then 1, 7 and 14 days after it. Stops once the invoice is marked paid. Sent between 9am and 8pm.
                 </span>
-                <span v-if="settings.emailMode === 'log'" class="mt-1.5 block text-[13px] text-muted-foreground">
+                <span v-if="settings.emailMode === 'log'" class="mt-1.5 block text-xs text-muted-foreground">
                   Email isn't set up on this server yet, so reminders are written to the server log instead of being delivered.
                 </span>
               </span>
             </label>
           </template>
 
-          <div class="flex items-center justify-end gap-3">
-            <span v-if="dirty" class="text-sm text-muted-foreground" aria-live="polite">Unsaved changes</span>
+          <div class="flex items-center justify-end gap-3 pt-1">
+            <span v-if="dirty" class="text-xs font-medium text-muted-foreground" aria-live="polite">Unsaved changes</span>
             <Button v-if="dirty" type="button" variant="ghost" @click="refresh">
               Discard
             </Button>
             <Button type="submit" :disabled="!dirty || busy === 'settings'">
-              Save
+              Save changes
             </Button>
           </div>
         </form>
 
         <!-- Export -->
         <ul v-else-if="section.key === 'export'" class="card divide-y">
-          <li v-for="e in EXPORTS" :key="e" class="flex items-center justify-between gap-3 px-4 py-3">
-            <span class="text-sm font-medium capitalize">{{ e }}</span>
+          <li v-for="e in EXPORTS" :key="e" class="flex items-center justify-between gap-3 px-5 py-3.5">
+            <span class="text-sm font-semibold capitalize">{{ e }}</span>
             <Button variant="outline" size="sm" as-child>
               <a :href="`/api/export/${e}.csv`" :download="`${e}.csv`"><Download />{{ e }}.csv</a>
             </Button>
@@ -306,24 +306,69 @@ const sectionOptions = SECTIONS.map(s => ({ value: s.key as string, label: s.lab
 
         <!-- Appearance -->
         <template v-else-if="section.key === 'appearance'">
-          <div class="card p-4 sm:p-5">
-            <div role="radiogroup" aria-label="Theme" class="grid grid-cols-3 gap-2">
+          <!-- Palette Picker -->
+          <div class="card grid gap-3.5 p-5 sm:p-6">
+            <div>
+              <p class="text-sm font-semibold">
+                Theme palette
+              </p>
+              <p class="text-xs text-muted-foreground">
+                Changes the accent, canvas tint, and wallet card across the entire app.
+              </p>
+            </div>
+            <div role="radiogroup" aria-label="Theme palette" class="grid gap-3 sm:grid-cols-2">
+              <label
+                v-for="p in PALETTES"
+                :key="p.id"
+                class="relative flex cursor-pointer flex-col gap-2 rounded-2xl border p-4 transition-all hover:bg-hover has-checked:border-primary has-checked:bg-primary-soft/50 has-focus-visible:ring-3 has-focus-visible:ring-ring/25"
+              >
+                <input v-model="themePalette" type="radio" name="palette" :value="p.id" class="sr-only">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-display text-sm font-bold">{{ p.name }}</span>
+                  <span class="flex items-center">
+                    <span
+                      v-for="(hex, i) in p.swatches"
+                      :key="hex"
+                      class="size-4 rounded-full border-2 border-card"
+                      :class="i > 0 && '-ml-1.5'"
+                      :style="{ background: hex }"
+                    />
+                  </span>
+                </div>
+                <span class="text-xs text-muted-foreground">{{ p.description }}</span>
+                <span
+                  v-if="themePalette === p.id"
+                  class="mt-0.5 inline-flex w-fit items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-[10px] font-semibold text-primary-foreground"
+                >
+                  <Check class="size-3" aria-hidden="true" />Active
+                </span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Light / Dark Mode -->
+          <div class="card grid gap-3.5 p-5 sm:p-6">
+            <p class="text-sm font-semibold">
+              Color mode
+            </p>
+            <div role="radiogroup" aria-label="Color mode" class="grid grid-cols-3 gap-2.5">
               <label
                 v-for="m in MODES"
                 :key="m.value"
-                class="flex cursor-pointer flex-col items-center gap-2 rounded-lg border px-3 py-4 text-sm font-medium transition-colors has-checked:border-foreground has-checked:bg-accent has-focus-visible:ring-3 has-focus-visible:ring-ring/25"
+                class="flex cursor-pointer flex-col items-center gap-2 rounded-2xl border px-3 py-4 text-sm font-semibold transition-all hover:bg-hover has-checked:border-primary has-checked:bg-primary-soft/50 has-checked:text-primary has-focus-visible:ring-3 has-focus-visible:ring-ring/25"
               >
                 <input v-model="mode" type="radio" name="theme" :value="m.value" class="sr-only">
                 <component :is="m.icon" class="size-5" aria-hidden="true" />{{ m.label }}
               </label>
             </div>
           </div>
-          <div class="card flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
+
+          <div class="card flex flex-wrap items-center justify-between gap-3 p-5 sm:p-6">
             <div>
-              <p class="text-sm font-medium">
+              <p class="text-sm font-semibold">
                 Getting started checklist
               </p>
-              <p class="text-[13px] text-muted-foreground">
+              <p class="text-xs text-muted-foreground">
                 Bring the setup steps back to the top of Today.
               </p>
             </div>
