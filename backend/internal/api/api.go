@@ -105,6 +105,32 @@ func (s *Server) Handler() http.Handler {
 	return jsonOnly(mux)
 }
 
+// SecurityHeaders sets browser hardening headers on every response. HSTS only when hsts is true (server is behind HTTPS).
+// The CSP matches the built SPA: bundled fonts/scripts, inline styles from component libraries, data: images.
+// X-Frame-Options is SAMEORIGIN, not DENY, because the invoice page previews the PDF in a same-origin iframe.
+func SecurityHeaders(next http.Handler, hsts bool) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("X-Frame-Options", "SAMEORIGIN")
+		h.Set("Referrer-Policy", "no-referrer")
+		h.Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'")
+		if hsts {
+			h.Set("Strict-Transport-Security", "max-age=31536000")
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// throttle counts one hit against key in the shared limiter and returns 429 once maxFails hits land inside failWindow.
+func (s *Server) throttle(key string) error {
+	if s.limiter.blocked(key) {
+		return httpErr(429, "Too many requests. Try again in a few minutes.")
+	}
+	s.limiter.fail(key)
+	return nil
+}
+
 // jsonOnly caps request bodies at 1 MB and rejects bodies that aren't JSON.
 func jsonOnly(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -73,7 +73,8 @@ func run() error {
 		slog.Info("serving frontend", "dir", dir)
 	}
 
-	hs := &http.Server{Addr: ":" + port, Handler: mux, ReadHeaderTimeout: 10 * time.Second}
+	hs := &http.Server{Addr: ":" + port, Handler: api.SecurityHeaders(mux, srv.CookieSecure), ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout: 30 * time.Second, WriteTimeout: 2 * time.Minute, IdleTimeout: 2 * time.Minute} // write is generous for PDFs and SMTP sends
 	errc := make(chan error, 1)
 	go func() { errc <- hs.ListenAndServe() }()
 	slog.Info("listening", "addr", hs.Addr)
