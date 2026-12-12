@@ -108,7 +108,7 @@ const attention = computed(() => data.value ? data.value.overduePayments.length 
   <PageState :ready="!!data" :error="error" @retry="refresh">
     <div v-if="data" class="grid items-start gap-7 lg:grid-cols-[minmax(0,1.35fr)_minmax(21rem,0.95fr)]">
       <!-- LEFT: Studio Focus Action Queue -->
-      <div class="grid min-w-0 content-start gap-6">
+      <div class="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-6">
         <header>
           <p class="text-xs font-medium text-muted-foreground">
             {{ todayLabel }} · MYT
@@ -138,7 +138,7 @@ const attention = computed(() => data.value ? data.value.overduePayments.length 
               View all <ArrowRight class="size-3.5" aria-hidden="true" />
             </RouterLink>
           </div>
-          <ul class="grid gap-2.5">
+          <ul class="grid grid-cols-[minmax(0,1fr)] gap-2.5">
             <li
               v-for="p in data.overduePayments"
               :key="p.id"
@@ -172,7 +172,7 @@ const attention = computed(() => data.value ? data.value.overduePayments.length 
             </h2>
             <span class="font-mono text-xs font-medium text-muted-foreground tabular-nums">{{ data.readyToInvoice.length }}</span>
           </div>
-          <ul v-if="data.readyToInvoice.length" class="grid gap-2.5">
+          <ul v-if="data.readyToInvoice.length" class="grid grid-cols-[minmax(0,1fr)] gap-2.5">
             <li
               v-for="p in data.readyToInvoice"
               :key="p.id"
@@ -212,7 +212,7 @@ const attention = computed(() => data.value ? data.value.overduePayments.length 
             </h2>
             <span class="font-mono text-xs text-muted-foreground tabular-nums">{{ weekItems.length }}</span>
           </div>
-          <ul v-if="weekItems.length" class="grid gap-2.5">
+          <ul v-if="weekItems.length" class="grid grid-cols-[minmax(0,1fr)] gap-2.5">
             <li v-for="i in weekItems" :key="i.key">
               <RouterLink
                 :to="i.to"
