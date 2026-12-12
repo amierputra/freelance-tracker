@@ -19,7 +19,7 @@ function close(ok: boolean) {
 
 <template>
   <AlertDialog :open="!!confirmState" @update:open="(o) => !o && close(false)">
-    <AlertDialogContent v-if="confirmState" class="rounded-xl sm:max-w-md">
+    <AlertDialogContent v-if="confirmState" class="rounded-[22px] sm:max-w-md">
       <AlertDialogHeader>
         <AlertDialogTitle>{{ confirmState.title }}</AlertDialogTitle>
         <AlertDialogDescription v-if="confirmState.description" class="whitespace-pre-line">

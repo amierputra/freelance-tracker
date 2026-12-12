@@ -48,28 +48,30 @@ const total = computed(() => (data.value ?? []).reduce((s, i) => s + i.total, 0)
   <div>
     <PageHeader title="Invoices" description="Bill a payment or any work on a project. Preview, send and track them here.">
       <template #actions>
-        <span v-if="data?.length" class="text-sm text-muted-foreground tabular-nums">
-          {{ data.length }} · <span class="font-semibold text-foreground">{{ money(total) }}</span>
-        </span>
+        <div v-if="data?.length" class="inline-flex items-center gap-2 rounded-full border bg-card px-4 py-2 text-sm shadow-xs">
+          <span class="text-muted-foreground">{{ data.length }}</span>
+          <span class="text-border" aria-hidden="true">·</span>
+          <span class="money font-semibold text-foreground">{{ money(total) }}</span>
+        </div>
         <Button @click="creating = true">
           <Plus />New invoice
         </Button>
       </template>
     </PageHeader>
 
-    <div class="mb-4 flex flex-wrap items-center gap-3">
-      <div class="max-w-full overflow-x-auto">
+    <div class="mb-5 flex flex-wrap items-center gap-3">
+      <div class="max-w-full overflow-x-auto pb-0.5">
         <Tabs v-model="tab">
           <TabsList>
-            <TabsTrigger v-for="t in TABS" :key="t.value" :value="t.value" class="px-3">
+            <TabsTrigger v-for="t in TABS" :key="t.value" :value="t.value">
               {{ t.label }}
             </TabsTrigger>
           </TabsList>
         </Tabs>
       </div>
-      <div class="relative w-full sm:ml-auto sm:w-64">
-        <Search class="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-        <Input v-model="q" type="search" placeholder="Number, client, project" aria-label="Search invoices" class="pl-8" />
+      <div class="relative w-full sm:ml-auto sm:w-72">
+        <Search class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+        <Input v-model="q" type="search" placeholder="Number, client, project…" aria-label="Search invoices" class="rounded-full pl-9.5" />
       </div>
     </div>
 
@@ -102,23 +104,23 @@ const total = computed(() => (data.value ?? []).reduce((s, i) => s + i.total, 0)
               </tr>
             </thead>
             <tbody>
-              <tr v-for="i in data" :key="i.id" class="cursor-pointer" :class="i.overdue && 'bg-overdue/5 hover:bg-overdue/8'" @click="router.push(`/invoices/${i.id}`)">
+              <tr v-for="i in data" :key="i.id" class="cursor-pointer" :class="i.overdue && 'bg-overdue-soft/45 hover:bg-overdue-soft/75'" @click="router.push(`/invoices/${i.id}`)">
                 <td>
-                  <RouterLink :to="`/invoices/${i.id}`" class="font-mono text-[13px] font-medium" @click.stop>
+                  <RouterLink :to="`/invoices/${i.id}`" class="font-mono text-[13px] font-semibold text-primary hover:underline" @click.stop>
                     {{ i.invoiceNumber }}
                   </RouterLink>
                 </td>
-                <td class="max-w-0 w-1/3">
-                  <span class="block truncate">{{ i.clientName }}</span>
-                  <span class="block truncate text-[13px] text-muted-foreground">{{ i.projectTitle }}</span>
+                <td class="w-1/3 max-w-0">
+                  <span class="block truncate font-medium">{{ i.clientName }}</span>
+                  <span class="block truncate text-xs text-muted-foreground">{{ i.projectTitle }}</span>
                 </td>
-                <td class="hidden whitespace-nowrap text-muted-foreground md:table-cell">
+                <td class="hidden whitespace-nowrap text-[13px] text-muted-foreground md:table-cell">
                   {{ formatDate(i.issueDate) }}
                 </td>
-                <td class="hidden whitespace-nowrap sm:table-cell" :class="i.overdue ? 'font-medium text-overdue' : 'text-muted-foreground'">
+                <td class="hidden whitespace-nowrap text-[13px] sm:table-cell" :class="i.overdue ? 'font-semibold text-overdue' : 'text-muted-foreground'">
                   {{ formatDate(i.dueDate) }}
                 </td>
-                <td class="num font-medium">
+                <td class="num font-semibold">
                   {{ money(i.total) }}
                 </td>
                 <td><StatusPill v-bind="invoiceTone(i)" /></td>
@@ -127,19 +129,19 @@ const total = computed(() => (data.value ?? []).reduce((s, i) => s + i.total, 0)
           </table>
         </div>
 
-        <!-- Phone cards -->
-        <ul class="grid gap-2 md:hidden">
+        <!-- Phone focus cards -->
+        <ul class="grid gap-3 md:hidden">
           <li v-for="i in data" :key="i.id">
-            <RouterLink :to="`/invoices/${i.id}`" class="card block p-4 active:bg-hover" :class="i.overdue && 'border-overdue/30 bg-overdue/5'">
+            <RouterLink :to="`/invoices/${i.id}`" class="block p-4 active:bg-hover" :class="i.overdue ? 'focus-card-urgent' : 'focus-card'">
               <div class="flex items-start justify-between gap-3">
-                <span class="font-mono text-[13px] font-medium">{{ i.invoiceNumber }}</span>
-                <span class="font-semibold tabular-nums">{{ money(i.total) }}</span>
+                <span class="font-mono text-[13px] font-semibold text-primary">{{ i.invoiceNumber }}</span>
+                <span class="money text-sm font-semibold">{{ money(i.total) }}</span>
               </div>
-              <span class="mt-1 block truncate">{{ i.clientName }}</span>
-              <span class="block truncate text-[13px] text-muted-foreground">{{ i.projectTitle }}</span>
-              <div class="mt-2 flex items-center gap-2">
+              <span class="mt-1 block truncate font-semibold">{{ i.clientName }}</span>
+              <span class="block truncate text-xs text-muted-foreground">{{ i.projectTitle }}</span>
+              <div class="mt-2.5 flex items-center gap-2">
                 <StatusPill v-bind="invoiceTone(i)" />
-                <span v-if="i.dueDate" class="text-[13px]" :class="i.overdue ? 'font-medium text-overdue' : 'text-muted-foreground'">Due {{ formatDate(i.dueDate) }}</span>
+                <span v-if="i.dueDate" class="text-xs" :class="i.overdue ? 'font-semibold text-overdue' : 'text-muted-foreground'">Due {{ formatDate(i.dueDate) }}</span>
               </div>
             </RouterLink>
           </li>

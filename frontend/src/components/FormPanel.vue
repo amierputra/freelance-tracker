@@ -12,7 +12,7 @@ const open = defineModel<boolean>('open', { required: true })
   <Sheet v-if="isDesktop" v-model:open="open">
     <SheetContent class="w-full gap-0 sm:max-w-md">
       <SheetHeader class="border-b px-6 py-5">
-        <SheetTitle class="font-semibold">
+        <SheetTitle class="font-display text-xl font-bold tracking-[-0.02em]">
           {{ title }}
         </SheetTitle>
         <SheetDescription :class="!description && 'sr-only'">
@@ -25,9 +25,9 @@ const open = defineModel<boolean>('open', { required: true })
     </SheetContent>
   </Sheet>
   <Drawer v-else v-model:open="open">
-    <DrawerContent class="max-h-[92dvh]">
-      <DrawerHeader class="px-5 pt-3 pb-2 text-left">
-        <DrawerTitle class="font-semibold">
+    <DrawerContent class="max-h-[92dvh] rounded-t-[24px]">
+      <DrawerHeader class="px-5 pt-4 pb-2 text-left">
+        <DrawerTitle class="font-display text-lg font-bold tracking-[-0.02em]">
           {{ title }}
         </DrawerTitle>
         <DrawerDescription :class="!description && 'sr-only'">

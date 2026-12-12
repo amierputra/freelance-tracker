@@ -3,83 +3,288 @@
 
 @custom-variant dark (&:is(.dark *));
 
-@font-face {
-  font-family: 'Geist';
-  src: url('../node_modules/geist/dist/fonts/geist-sans/Geist-Variable.woff2') format('woff2');
-  font-weight: 100 900;
-  font-display: swap;
-}
-@font-face {
-  font-family: 'Geist Mono';
-  src: url('../node_modules/geist/dist/fonts/geist-mono/GeistMono-Variable.woff2') format('woff2');
-  font-weight: 100 900;
-  font-display: swap;
-}
-
+/* ─── Default Palette: Royal Iris ─── */
 :root {
-  --radius: 0.5rem;
-  --background: #fafafa;
-  --foreground: var(--color-zinc-950);
+  --radius: 0.75rem;
+  --background: #f4f2f8;
+  --foreground: #191528;
   --card: #ffffff;
-  --card-foreground: var(--color-zinc-950);
+  --card-foreground: #191528;
   --popover: #ffffff;
-  --popover-foreground: var(--color-zinc-950);
-  --primary: var(--color-zinc-950);
+  --popover-foreground: #191528;
+  --primary: #5b45d6;
   --primary-foreground: #ffffff;
-  --secondary: var(--color-zinc-100);
-  --secondary-foreground: var(--color-zinc-900);
-  --muted: var(--color-zinc-100);
-  --muted-foreground: var(--color-zinc-500);
-  --accent: var(--color-zinc-100);
-  --accent-foreground: var(--color-zinc-900);
-  --destructive: var(--color-red-600);
-  --border: var(--color-zinc-200);
-  --input: var(--color-zinc-200);
-  --ring: oklch(0.55 0.2 262);
-  --cobalt: oklch(0.55 0.2 262);
-  --overdue: var(--color-red-600);
-  --paid: var(--color-emerald-600);
-  --sent: var(--color-sky-600);
-  --pending: var(--color-zinc-400);
-  --chart-muted: var(--color-zinc-300);
-  --hover: rgb(0 0 0 / 0.03);
+  --primary-soft: #eeebfc;
+  --secondary: #ebe7f5;
+  --secondary-foreground: #262040;
+  --muted: #edeaf4;
+  --muted-foreground: #69627d;
+  --accent: #edeaf6;
+  --accent-foreground: #191528;
+  --destructive: #d9364f;
+  --border: #e3dfee;
+  --input: #dcd7ea;
+  --ring: #5b45d6;
+  --cobalt: #5b45d6;
+  --overdue: #d9364f;
+  --overdue-soft: #fdecef;
+  --paid: #158059;
+  --paid-soft: #e6f5ee;
+  --sent: #2b64c8;
+  --sent-soft: #e9f1fd;
+  --pending: #8a839e;
+  --chart-muted: #ded9eb;
+  --hover: rgb(91 69 214 / 0.045);
+  --wallet-from: #1a1433;
+  --wallet-to: #342668;
+  --wallet-accent: #c4b5fd;
+  --wallet-alert: #fda4af;
+  --surface-shadow: 0 3px 12px rgb(25 21 40 / 0.045), 0 1px 2px rgb(25 21 40 / 0.03);
 }
 
 .dark {
-  --background: #0b0b0c;
-  --foreground: var(--color-zinc-50);
-  --card: #131316;
-  --card-foreground: var(--color-zinc-50);
-  --popover: #18181b;
-  --popover-foreground: var(--color-zinc-50);
-  --primary: #ffffff;
-  --primary-foreground: var(--color-zinc-950);
-  --secondary: rgb(255 255 255 / 0.06);
-  --secondary-foreground: var(--color-zinc-100);
-  --muted: rgb(255 255 255 / 0.06);
-  --muted-foreground: var(--color-zinc-400);
-  --accent: rgb(255 255 255 / 0.07);
-  --accent-foreground: var(--color-zinc-50);
-  --destructive: var(--color-red-500);
-  --border: rgb(255 255 255 / 0.08);
-  --input: rgb(255 255 255 / 0.12);
-  --ring: oklch(0.65 0.18 262);
-  --cobalt: oklch(0.68 0.16 262);
-  --overdue: var(--color-red-500);
-  --paid: var(--color-emerald-500);
-  --sent: var(--color-sky-500);
-  --pending: var(--color-zinc-500);
-  --chart-muted: var(--color-zinc-700);
-  --hover: rgb(255 255 255 / 0.03);
+  --background: #0e0c16;
+  --foreground: #f2effa;
+  --card: #171424;
+  --card-foreground: #f2effa;
+  --popover: #1e1a30;
+  --popover-foreground: #f2effa;
+  --primary: #8470f8;
+  --primary-foreground: #ffffff;
+  --primary-soft: rgb(132 112 248 / 0.17);
+  --secondary: #221d36;
+  --secondary-foreground: #ece8fa;
+  --muted: #201c31;
+  --muted-foreground: #9890b2;
+  --accent: #26213b;
+  --accent-foreground: #f2effa;
+  --destructive: #fb7185;
+  --border: #28233c;
+  --input: #342e4d;
+  --ring: #8470f8;
+  --cobalt: #9b8afb;
+  --overdue: #fb7185;
+  --overdue-soft: rgb(251 113 133 / 0.14);
+  --paid: #34d399;
+  --paid-soft: rgb(52 211 153 / 0.14);
+  --sent: #60a5fa;
+  --sent-soft: rgb(96 165 250 / 0.15);
+  --pending: #7d7599;
+  --chart-muted: #2d2744;
+  --hover: rgb(132 112 248 / 0.08);
+  --wallet-from: #211942;
+  --wallet-to: #3b2b75;
+  --wallet-accent: #c4b5fd;
+  --wallet-alert: #fda4af;
+  --surface-shadow: 0 6px 20px rgb(0 0 0 / 0.3), inset 0 1px 0 rgb(255 255 255 / 0.04);
+}
+
+/* ─── Bonus Palette: Forest Jade ─── */
+:root[data-palette='jade'] {
+  --background: #f3f5f2;
+  --foreground: #131a17;
+  --card: #ffffff;
+  --card-foreground: #131a17;
+  --popover: #ffffff;
+  --popover-foreground: #131a17;
+  --primary: #156347;
+  --primary-foreground: #ffffff;
+  --primary-soft: #e3f2ec;
+  --secondary: #e7ede9;
+  --secondary-foreground: #182b23;
+  --muted: #eaeFEA;
+  --muted-foreground: #5f6e67;
+  --accent: #e7eee9;
+  --accent-foreground: #131a17;
+  --destructive: #c7362c;
+  --border: #dfe6e1;
+  --input: #d2dcd5;
+  --ring: #156347;
+  --cobalt: #156347;
+  --overdue: #c7362c;
+  --overdue-soft: #fceceb;
+  --paid: #156347;
+  --paid-soft: #e3f2ec;
+  --chart-muted: #d6dfd9;
+  --hover: rgb(21 99 71 / 0.045);
+  --wallet-from: #0f2a22;
+  --wallet-to: #1d4a3b;
+  --wallet-accent: #7ce8be;
+  --wallet-alert: #ff9c94;
+}
+.dark[data-palette='jade'] {
+  --background: #0e1311;
+  --foreground: #edf3f0;
+  --card: #161e1b;
+  --card-foreground: #edf3f0;
+  --popover: #1c2622;
+  --popover-foreground: #edf3f0;
+  --primary: #34b383;
+  --primary-foreground: #081c14;
+  --primary-soft: rgb(52 179 131 / 0.16);
+  --secondary: #1e2a25;
+  --secondary-foreground: #e2eee8;
+  --muted: #1c2622;
+  --muted-foreground: #8fa199;
+  --accent: #222e29;
+  --accent-foreground: #edf3f0;
+  --destructive: #f26b63;
+  --border: #24302b;
+  --input: #30403a;
+  --ring: #34b383;
+  --cobalt: #4ad19d;
+  --overdue: #f26b63;
+  --overdue-soft: rgb(242 107 99 / 0.14);
+  --paid: #4ad19d;
+  --paid-soft: rgb(74 209 157 / 0.14);
+  --chart-muted: #26352f;
+  --hover: rgb(52 179 131 / 0.08);
+  --wallet-from: #133127;
+  --wallet-to: #1f5140;
+  --wallet-accent: #7ce8be;
+  --wallet-alert: #ffa59e;
+}
+
+/* ─── Bonus Palette: Midnight Cobalt ─── */
+:root[data-palette='cobalt'] {
+  --background: #f1f4f9;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+  --primary: #2557d6;
+  --primary-foreground: #ffffff;
+  --primary-soft: #e8effd;
+  --secondary: #e6ecf5;
+  --secondary-foreground: #182747;
+  --muted: #e8edf5;
+  --muted-foreground: #5d6c84;
+  --accent: #e6edf7;
+  --accent-foreground: #0f172a;
+  --destructive: #dc2626;
+  --border: #dce3ee;
+  --input: #cdd7e6;
+  --ring: #2557d6;
+  --cobalt: #2557d6;
+  --overdue: #dc2626;
+  --overdue-soft: #fef2f2;
+  --paid: #059669;
+  --paid-soft: #ecfdf5;
+  --chart-muted: #d4dce8;
+  --hover: rgb(37 87 214 / 0.045);
+  --wallet-from: #0e1a36;
+  --wallet-to: #1d356b;
+  --wallet-accent: #93b8ff;
+  --wallet-alert: #fda4af;
+}
+.dark[data-palette='cobalt'] {
+  --background: #0a0e17;
+  --foreground: #eef2f9;
+  --card: #121826;
+  --card-foreground: #eef2f9;
+  --popover: #182033;
+  --popover-foreground: #eef2f9;
+  --primary: #5482f7;
+  --primary-foreground: #ffffff;
+  --primary-soft: rgb(84 130 247 / 0.16);
+  --secondary: #1a2438;
+  --secondary-foreground: #e2eaf8;
+  --muted: #182032;
+  --muted-foreground: #8b9bb6;
+  --accent: #1e2940;
+  --accent-foreground: #eef2f9;
+  --destructive: #f87171;
+  --border: #1f2a40;
+  --input: #2c3b59;
+  --ring: #5482f7;
+  --cobalt: #6c96ff;
+  --overdue: #f87171;
+  --overdue-soft: rgb(248 113 113 / 0.14);
+  --paid: #34d399;
+  --paid-soft: rgb(52 211 153 / 0.14);
+  --chart-muted: #22304a;
+  --hover: rgb(84 130 247 / 0.08);
+  --wallet-from: #132245;
+  --wallet-to: #223e7a;
+  --wallet-accent: #93b8ff;
+  --wallet-alert: #fda4af;
+}
+
+/* ─── Bonus Palette: Obsidian & Teal ─── */
+:root[data-palette='obsidian'] {
+  --background: #f4f5f5;
+  --foreground: #141618;
+  --card: #ffffff;
+  --card-foreground: #141618;
+  --popover: #ffffff;
+  --popover-foreground: #141618;
+  --primary: #0d7a72;
+  --primary-foreground: #ffffff;
+  --primary-soft: #e2f3f2;
+  --secondary: #e9ecec;
+  --secondary-foreground: #1c2124;
+  --muted: #eceeee;
+  --muted-foreground: #646a70;
+  --accent: #e8ecec;
+  --accent-foreground: #141618;
+  --destructive: #d93829;
+  --border: #e2e5e7;
+  --input: #d3d8db;
+  --ring: #0d7a72;
+  --cobalt: #0d7a72;
+  --overdue: #d93829;
+  --overdue-soft: #fceceb;
+  --paid: #0d7a72;
+  --paid-soft: #e2f3f2;
+  --chart-muted: #d7dcde;
+  --hover: rgb(13 122 114 / 0.045);
+  --wallet-from: #141618;
+  --wallet-to: #262c31;
+  --wallet-accent: #67e8de;
+  --wallet-alert: #ff9c94;
+}
+.dark[data-palette='obsidian'] {
+  --background: #0d0f10;
+  --foreground: #f1f3f4;
+  --card: #15181a;
+  --card-foreground: #f1f3f4;
+  --popover: #1c2023;
+  --popover-foreground: #f1f3f4;
+  --primary: #2ec4b6;
+  --primary-foreground: #071e1c;
+  --primary-soft: rgb(46 196 182 / 0.15);
+  --secondary: #1e2326;
+  --secondary-foreground: #e5eaec;
+  --muted: #1b2023;
+  --muted-foreground: #8f969c;
+  --accent: #22282c;
+  --accent-foreground: #f1f3f4;
+  --destructive: #f26b5e;
+  --border: #252a2e;
+  --input: #333a40;
+  --ring: #2ec4b6;
+  --cobalt: #2ec4b6;
+  --overdue: #f26b5e;
+  --overdue-soft: rgb(242 107 94 / 0.14);
+  --paid: #2ec4b6;
+  --paid-soft: rgb(46 196 182 / 0.15);
+  --chart-muted: #282e33;
+  --hover: rgb(46 196 182 / 0.08);
+  --wallet-from: #1b2024;
+  --wallet-to: #2b343b;
+  --wallet-accent: #67e8de;
+  --wallet-alert: #ffa59e;
 }
 
 @theme inline {
-  --font-sans: 'Geist', ui-sans-serif, system-ui, sans-serif;
-  --font-mono: 'Geist Mono', ui-monospace, monospace;
-  --radius-sm: calc(var(--radius) - 2px);
+  --font-display: 'Bricolage Grotesque', 'DM Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --radius-sm: calc(var(--radius) - 4px);
   --radius-md: var(--radius);
-  --radius-lg: calc(var(--radius) + 2px);
-  --radius-xl: 12px;
+  --radius-lg: calc(var(--radius) + 4px);
+  --radius-xl: 20px;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -88,6 +293,7 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
@@ -100,13 +306,16 @@
   --color-ring: var(--ring);
   --color-cobalt: var(--cobalt);
   --color-overdue: var(--overdue);
+  --color-overdue-soft: var(--overdue-soft);
   --color-paid: var(--paid);
+  --color-paid-soft: var(--paid-soft);
   --color-sent: var(--sent);
+  --color-sent-soft: var(--sent-soft);
   --color-pending: var(--pending);
   --color-chart-muted: var(--chart-muted);
   --color-hover: var(--hover);
-  --default-transition-duration: 150ms;
-  --default-transition-timing-function: cubic-bezier(0, 0, 0.2, 1);
+  --default-transition-duration: 160ms;
+  --default-transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 @layer base {
@@ -118,7 +327,10 @@
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
-    font-feature-settings: 'ss01';
+  }
+  h1,
+  h2 {
+    font-family: var(--font-display);
   }
   :focus-visible {
     outline: 2px solid var(--ring);
@@ -136,34 +348,65 @@
 
 @layer components {
   .card {
-    @apply rounded-xl border bg-card text-card-foreground;
+    @apply rounded-[20px] border bg-card text-card-foreground;
+    box-shadow: var(--surface-shadow);
+  }
+  .focus-card {
+    @apply rounded-[18px] border bg-card text-card-foreground transition-all;
+    box-shadow: var(--surface-shadow);
+  }
+  .focus-card-urgent {
+    @apply rounded-[18px] border border-overdue/45 text-card-foreground transition-all;
+    background: linear-gradient(90deg, var(--overdue-soft) 0%, var(--card) 32%);
+    box-shadow: var(--surface-shadow);
+  }
+  .wallet-card {
+    @apply relative overflow-hidden rounded-[22px] text-white;
+    background: linear-gradient(135deg, var(--wallet-from) 0%, var(--wallet-to) 100%);
+    box-shadow: 0 16px 34px rgb(26 20 51 / 0.22), inset 0 1px 0 rgb(255 255 255 / 0.14);
+  }
+  .wallet-card::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(circle at 88% 12%, rgb(255 255 255 / 0.14) 0%, transparent 52%);
+  }
+  .cal-tile {
+    @apply flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-2xl border bg-background text-center;
+  }
+  .cal-tile-late {
+    @apply flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-2xl border border-overdue bg-overdue text-center text-white;
   }
   .money {
-    @apply tabular-nums;
+    @apply font-mono tabular-nums;
   }
   .amount-lg {
-    @apply text-2xl font-semibold tabular-nums tracking-[-0.02em];
+    @apply font-display text-2xl font-bold tabular-nums tracking-[-0.03em];
   }
   .link {
-    @apply text-cobalt underline-offset-4 hover:underline;
+    @apply text-primary underline-offset-4 hover:underline;
   }
   .eyebrow {
-    @apply text-[13px] font-medium text-muted-foreground;
+    @apply text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground;
+  }
+  .section-kicker {
+    @apply text-[11px] font-bold uppercase tracking-[0.08em] text-muted-foreground;
   }
   .data-table {
     @apply w-full text-sm;
   }
   .data-table thead th {
-    @apply sticky top-0 z-[1] h-9 border-b bg-card px-4 text-left text-xs font-medium text-muted-foreground whitespace-nowrap;
+    @apply sticky top-0 z-[1] h-10 border-b bg-muted/45 px-5 text-left text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground whitespace-nowrap;
   }
   .data-table tbody tr {
-    @apply h-10 border-b last:border-0 transition-colors hover:bg-hover;
+    @apply h-13 border-b last:border-0 transition-colors hover:bg-hover;
   }
   .data-table td {
-    @apply px-4 py-2;
+    @apply px-5 py-3;
   }
   .data-table .num {
-    @apply text-right tabular-nums whitespace-nowrap;
+    @apply text-right font-mono tabular-nums whitespace-nowrap;
   }
   /* Row actions appear on hover with a mouse; always visible on touch */
   .row-actions {

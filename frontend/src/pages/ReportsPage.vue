@@ -8,7 +8,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import PageState from '@/components/PageState.vue'
 import { Button } from '@/components/ui/button'
 import { useApi } from '@/composables/useApi'
-import { money, monthLabel } from '@/lib/format'
+import { initials, money, monthLabel } from '@/lib/format'
 
 const year = ref<number | null>(null)
 const { data, error, refresh } = useApi<Report>(() => year.value ? `/reports?year=${year.value}` : '/reports')
@@ -23,12 +23,12 @@ const maxClient = computed(() => Math.max(1, ...(data.value?.byClient ?? []).map
   <div>
     <PageHeader title="Reports" description="What you invoiced and collected, by month and by client.">
       <template #actions>
-        <div class="flex items-center gap-1" role="group" aria-label="Year">
-          <Button variant="outline" size="icon" :disabled="idx <= 0" aria-label="Previous year" @click="year = years[idx - 1] ?? null">
+        <div class="inline-flex items-center gap-1 rounded-full border bg-card p-1 shadow-xs" role="group" aria-label="Year">
+          <Button variant="ghost" size="icon-sm" :disabled="idx <= 0" aria-label="Previous year" @click="year = years[idx - 1] ?? null">
             <ChevronLeft />
           </Button>
-          <span class="w-14 text-center font-semibold tabular-nums" aria-live="polite">{{ current }}</span>
-          <Button variant="outline" size="icon" :disabled="idx < 0 || idx >= years.length - 1" aria-label="Next year" @click="year = years[idx + 1] ?? null">
+          <span class="w-14 text-center font-display text-sm font-bold tabular-nums" aria-live="polite">{{ current }}</span>
+          <Button variant="ghost" size="icon-sm" :disabled="idx < 0 || idx >= years.length - 1" aria-label="Next year" @click="year = years[idx + 1] ?? null">
             <ChevronRight />
           </Button>
         </div>
@@ -37,49 +37,52 @@ const maxClient = computed(() => Math.max(1, ...(data.value?.byClient ?? []).map
 
     <PageState :ready="!!data" :error="error" @retry="refresh">
       <div v-if="data" class="grid grid-cols-[minmax(0,1fr)] gap-6">
-        <section class="card grid divide-y sm:grid-cols-3 sm:divide-x sm:divide-y-0" aria-label="Year totals">
-          <div class="px-4 py-3">
-            <p class="eyebrow">
+        <!-- Wallet-styled Yearly Summary Banner -->
+        <section class="wallet-card grid divide-y divide-white/15 sm:grid-cols-3 sm:divide-x sm:divide-y-0" aria-label="Year totals">
+          <div class="relative z-[1] px-6 py-5">
+            <p class="text-[11px] font-semibold uppercase tracking-[0.08em] text-white/70">
               Collected in {{ data.year }}
             </p>
-            <p class="mt-0.5 text-lg font-semibold tracking-[-0.02em] tabular-nums sm:text-2xl">
+            <p class="mt-1.5 font-display text-2xl font-bold tracking-[-0.03em] tabular-nums sm:text-3xl" :style="{ color: 'var(--wallet-accent)' }">
               {{ money(data.totals.collected) }}
             </p>
           </div>
-          <div class="px-4 py-3">
-            <p class="eyebrow">
+          <div class="relative z-[1] px-6 py-5">
+            <p class="text-[11px] font-semibold uppercase tracking-[0.08em] text-white/70">
               Invoiced in {{ data.year }}
             </p>
-            <p class="mt-0.5 text-lg font-semibold tracking-[-0.02em] tabular-nums sm:text-2xl">
+            <p class="mt-1.5 font-display text-2xl font-bold tracking-[-0.03em] text-white tabular-nums sm:text-3xl">
               {{ money(data.totals.invoiced) }}
             </p>
           </div>
-          <div class="px-4 py-3">
-            <p class="eyebrow">
+          <div class="relative z-[1] px-6 py-5">
+            <p class="text-[11px] font-semibold uppercase tracking-[0.08em] text-white/70">
               Outstanding now
             </p>
-            <p class="mt-0.5 text-lg font-semibold tracking-[-0.02em] tabular-nums sm:text-2xl">
+            <p class="mt-1.5 font-display text-2xl font-bold tracking-[-0.03em] text-white tabular-nums sm:text-3xl">
               {{ money(data.totals.outstanding) }}
             </p>
           </div>
         </section>
 
-        <section class="card p-4 sm:p-5" aria-labelledby="monthly-h">
-          <h2 id="monthly-h" class="mb-4 font-semibold">
+        <section class="card p-5 sm:p-6" aria-labelledby="monthly-h">
+          <h2 id="monthly-h" class="mb-5 font-display text-lg font-bold tracking-[-0.02em]">
             Collected vs invoiced
           </h2>
           <BarChart :buckets="chart" :series="['Collected', 'Invoiced']" :height="220" />
         </section>
 
         <section class="card overflow-hidden" aria-labelledby="clients-h">
-          <h2 id="clients-h" class="border-b px-4 py-3 font-semibold">
-            Clients by collected
-          </h2>
+          <div class="border-b px-5 py-4">
+            <h2 id="clients-h" class="font-display text-lg font-bold tracking-[-0.02em]">
+              Clients by collected
+            </h2>
+          </div>
           <EmptyState v-if="!data.byClient.length" :icon="BarChart3" title="No client activity" :description="`Nothing collected or owed in ${data.year}.`" />
           <table v-else class="data-table">
             <thead>
               <tr>
-                <th class="w-8">
+                <th class="w-10">
                   #
                 </th>
                 <th>Client</th>
@@ -93,18 +96,23 @@ const maxClient = computed(() => Math.max(1, ...(data.value?.byClient ?? []).map
             </thead>
             <tbody>
               <tr v-for="(c, i) in data.byClient" :key="c.clientId">
-                <td class="text-muted-foreground tabular-nums">
-                  {{ i + 1 }}
+                <td class="font-mono text-xs text-muted-foreground tabular-nums">
+                  {{ String(i + 1).padStart(2, '0') }}
                 </td>
                 <td>
-                  <RouterLink :to="`/clients/${c.clientId}`" class="font-medium hover:underline">
-                    {{ c.clientName }}
-                  </RouterLink>
-                  <div class="mt-1 h-1 rounded-full bg-muted" aria-hidden="true">
-                    <div class="h-full rounded-full bg-cobalt" :style="{ width: `${(c.collected / maxClient) * 100}%` }" />
+                  <div class="flex items-center gap-3">
+                    <span class="grid size-8 shrink-0 place-items-center rounded-xl bg-primary-soft font-display text-xs font-bold text-primary">{{ initials(c.clientName) }}</span>
+                    <div class="min-w-0 flex-1">
+                      <RouterLink :to="`/clients/${c.clientId}`" class="font-semibold hover:text-primary hover:underline">
+                        {{ c.clientName }}
+                      </RouterLink>
+                      <div class="mt-1.5 h-1.5 rounded-full bg-muted" aria-hidden="true">
+                        <div class="h-full rounded-full bg-primary" :style="{ width: `${(c.collected / maxClient) * 100}%` }" />
+                      </div>
+                    </div>
                   </div>
                 </td>
-                <td class="num font-medium">
+                <td class="num font-semibold">
                   {{ money(c.collected) }}
                 </td>
                 <td class="num hidden text-muted-foreground sm:table-cell">

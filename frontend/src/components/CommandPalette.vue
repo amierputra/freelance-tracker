@@ -47,7 +47,7 @@ const go = (to: string) => () => router.push(to)
 const actions: Item[] = [
   { id: 'a-client', label: 'New client', icon: UserPlus, run: () => { newClientOpen.value = true } },
   { id: 'a-project', label: 'New project', icon: FolderPlus, run: go('/projects/new') },
-  { id: 'a-theme', label: 'Toggle theme', icon: Moon, run: toggleTheme },
+  { id: 'a-theme', label: 'Toggle light / dark mode', icon: Moon, run: toggleTheme },
 ]
 const pages: Item[] = [
   { id: 'p-today', label: 'Today', icon: Home, run: go('/') },
@@ -90,7 +90,7 @@ function select(id: string) {
 
 <template>
   <Dialog v-model:open="paletteOpen">
-    <DialogContent :show-close-button="false" class="top-[15vh] translate-y-0 gap-0 overflow-hidden rounded-xl p-0 sm:max-w-xl">
+    <DialogContent :show-close-button="false" class="top-[14vh] translate-y-0 gap-0 overflow-hidden rounded-[22px] p-0 sm:max-w-xl">
       <DialogTitle class="sr-only">
         Search and commands
       </DialogTitle>
@@ -98,33 +98,33 @@ function select(id: string) {
         Search clients, projects and invoices, or run a command.
       </DialogDescription>
       <ListboxRoot highlight-on-hover class="flex flex-col" @update:model-value="(v) => select(String(v))">
-        <div class="flex items-center gap-2 border-b px-4">
-          <Search class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <div class="flex items-center gap-3 border-b px-5">
+          <Search class="size-4 shrink-0 text-primary" aria-hidden="true" />
           <ListboxFilter
             v-model="q"
             auto-focus
             aria-label="Search"
             placeholder="Search clients, projects, invoices…"
-            class="h-12 w-full bg-transparent text-base outline-none placeholder:text-muted-foreground sm:text-sm"
+            class="h-13 w-full bg-transparent text-base outline-none placeholder:text-muted-foreground sm:text-sm"
           />
-          <kbd class="hidden rounded border px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground sm:block">Esc</kbd>
+          <kbd class="hidden rounded-full border bg-muted px-2 py-0.5 font-mono text-[10px] text-muted-foreground sm:block">ESC</kbd>
         </div>
-        <ListboxContent class="max-h-[min(60vh,420px)] overflow-y-auto p-2">
-          <p v-if="!groups.length" class="px-3 py-8 text-center text-sm text-muted-foreground">
+        <ListboxContent class="max-h-[min(60vh,420px)] overflow-y-auto p-2.5">
+          <p v-if="!groups.length" class="px-3 py-10 text-center text-sm text-muted-foreground">
             No results for “{{ q }}”
           </p>
-          <ListboxGroup v-for="g in groups" :key="g.heading" class="mb-1">
-            <ListboxGroupLabel class="px-2 pt-2 pb-1 text-xs font-medium text-muted-foreground">
+          <ListboxGroup v-for="g in groups" :key="g.heading" class="mb-1.5">
+            <ListboxGroupLabel class="px-3 pt-2 pb-1 text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground">
               {{ g.heading }}
             </ListboxGroupLabel>
             <ListboxItem
               v-for="item in g.items"
               :key="item.id"
               :value="item.id"
-              class="flex h-10 cursor-pointer items-center gap-3 rounded-md px-2 text-sm outline-none data-[highlighted]:bg-accent pointer-coarse:h-11"
+              class="flex h-10 cursor-pointer items-center gap-3 rounded-xl px-3 text-sm outline-none transition-colors data-[highlighted]:bg-primary-soft data-[highlighted]:text-primary pointer-coarse:h-11"
             >
-              <component :is="item.icon" class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-              <span class="truncate">{{ item.label }}</span>
+              <component :is="item.icon" class="size-4 shrink-0 opacity-75" aria-hidden="true" />
+              <span class="truncate font-medium">{{ item.label }}</span>
               <span v-if="item.hint" class="ml-auto truncate text-xs text-muted-foreground">{{ item.hint }}</span>
             </ListboxItem>
           </ListboxGroup>

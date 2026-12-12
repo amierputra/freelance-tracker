@@ -46,6 +46,13 @@ const countdown = computed(() => {
   return { text: n === 0 ? 'Due today' : `${plural(n, 'day')} left · ${formatDate(p.deadline)}`, late: false }
 })
 
+const paidPct = computed(() => {
+  const t = project.value?.totals
+  if (!t || t.scheduled <= 0)
+    return 0
+  return Math.min(100, Math.round((t.paid / t.scheduled) * 100))
+})
+
 async function setStatus(status: ProjectStatus) {
   if (await run('status', () => api<object>(`/projects/${id.value}`, { method: 'PATCH', body: { status } }), { success: `Status: ${projectStatus[status].label}` }))
     refresh()
@@ -140,16 +147,16 @@ async function billTime() {
     <div v-if="project">
       <PageHeader :title="project.title" :back="{ to: '/projects', label: 'Projects' }">
         <template #description>
-          <RouterLink :to="`/clients/${project.client.id}`" class="hover:text-foreground hover:underline">
+          <RouterLink :to="`/clients/${project.client.id}`" class="font-medium text-foreground hover:text-primary hover:underline">
             {{ project.client.name }}
           </RouterLink>
           · {{ project.pricingType === 'hourly' ? `${money(project.amount)} / h` : `Fixed ${money(project.amount)}` }}
           <template v-if="countdown">
-            · <span :class="countdown.late && 'font-medium text-overdue'">{{ countdown.text }}</span>
+            · <span :class="countdown.late && 'font-semibold text-overdue'">{{ countdown.text }}</span>
           </template>
         </template>
         <template #actions>
-          <div class="w-36">
+          <div class="w-40">
             <NativeSelect :model-value="project.status" :options="statusOptions" aria-label="Project status" :disabled="busy === 'status'" @update:model-value="(v) => v && setStatus(v)" />
           </div>
           <Button variant="outline" @click="editOpen = true">
@@ -157,7 +164,7 @@ async function billTime() {
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger as-child>
-              <Button variant="ghost" size="icon" aria-label="More actions">
+              <Button variant="outline" size="icon" aria-label="More actions">
                 <Ellipsis />
               </Button>
             </DropdownMenuTrigger>
@@ -174,44 +181,49 @@ async function billTime() {
         </template>
       </PageHeader>
 
-      <p v-if="project.description" class="-mt-3 mb-6 max-w-2xl text-sm whitespace-pre-line text-muted-foreground">
+      <p v-if="project.description" class="-mt-2 mb-6 max-w-2xl text-sm whitespace-pre-line text-muted-foreground">
         {{ project.description }}
       </p>
 
-      <!-- Totals strip -->
-      <section class="card mb-6 grid grid-cols-3 divide-x" aria-label="Totals">
-        <div class="px-4 py-3">
-          <p class="eyebrow">
-            Scheduled
-          </p>
-          <p class="mt-0.5 text-lg font-semibold tracking-[-0.02em] tabular-nums sm:text-xl">
-            {{ money(project.totals.scheduled) }}
-          </p>
+      <!-- Wallet-styled Project Financial Summary -->
+      <section class="wallet-card mb-6 p-5 sm:p-6" aria-label="Totals">
+        <div class="relative z-[1] grid gap-4 sm:grid-cols-3">
+          <div>
+            <p class="text-[11px] font-semibold uppercase tracking-[0.08em] text-white/70">
+              Scheduled
+            </p>
+            <p class="mt-1 font-display text-2xl font-bold tracking-[-0.03em] tabular-nums">
+              {{ money(project.totals.scheduled) }}
+            </p>
+          </div>
+          <div>
+            <p class="text-[11px] font-semibold uppercase tracking-[0.08em] text-white/70">
+              Paid ({{ paidPct }}%)
+            </p>
+            <p class="mt-1 font-display text-2xl font-bold tracking-[-0.03em] tabular-nums" :style="{ color: 'var(--wallet-accent)' }">
+              {{ money(project.totals.paid) }}
+            </p>
+          </div>
+          <div>
+            <p class="text-[11px] font-semibold uppercase tracking-[0.08em] text-white/70">
+              Owed
+            </p>
+            <p class="mt-1 font-display text-2xl font-bold tracking-[-0.03em] tabular-nums">
+              {{ money(project.totals.owed) }}
+            </p>
+          </div>
         </div>
-        <div class="px-4 py-3">
-          <p class="eyebrow">
-            Paid
-          </p>
-          <p class="mt-0.5 text-lg font-semibold tracking-[-0.02em] text-paid tabular-nums sm:text-xl">
-            {{ money(project.totals.paid) }}
-          </p>
-        </div>
-        <div class="px-4 py-3">
-          <p class="eyebrow">
-            Owed
-          </p>
-          <p class="mt-0.5 text-lg font-semibold tracking-[-0.02em] tabular-nums sm:text-xl">
-            {{ money(project.totals.owed) }}
-          </p>
+        <div class="relative z-[1] mt-4 h-1.5 overflow-hidden rounded-full bg-white/15" aria-hidden="true">
+          <div class="h-full rounded-full transition-[width] duration-300" :style="{ width: `${paidPct}%`, background: 'var(--wallet-accent)' }" />
         </div>
       </section>
 
-      <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_21rem]">
         <div class="grid min-w-0 content-start gap-6">
           <!-- Payment schedule -->
           <section class="card overflow-hidden" aria-labelledby="pay-h">
-            <div class="flex items-center justify-between gap-3 border-b px-4 py-2.5">
-              <h2 id="pay-h" class="font-semibold">
+            <div class="flex items-center justify-between gap-3 border-b px-5 py-4">
+              <h2 id="pay-h" class="font-display text-base font-bold tracking-[-0.02em]">
                 Payment schedule
               </h2>
               <Button v-if="project.payments.length" size="sm" variant="outline" @click="openPayment(null)">
@@ -224,27 +236,32 @@ async function billTime() {
               </Button>
             </EmptyState>
             <ul v-else class="divide-y">
-              <li v-for="p in project.payments" :key="p.id" class="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 sm:flex-nowrap">
+              <li
+                v-for="p in project.payments"
+                :key="p.id"
+                class="flex flex-wrap items-center gap-x-4 gap-y-2.5 px-5 py-3.5 transition-colors hover:bg-hover sm:flex-nowrap"
+                :class="p.overdue && 'bg-overdue-soft/45'"
+              >
                 <div class="min-w-0 flex-1">
-                  <p class="truncate text-sm font-medium" :class="p.status === 'paid' && 'text-muted-foreground'">
+                  <p class="truncate text-sm font-semibold" :class="p.status === 'paid' && 'text-muted-foreground'">
                     {{ p.label }}
                   </p>
-                  <p class="text-[13px]" :class="p.overdue ? 'font-medium text-overdue' : 'text-muted-foreground'">
+                  <p class="text-xs" :class="p.overdue ? 'font-semibold text-overdue' : 'text-muted-foreground'">
                     {{ p.status === 'paid' ? `Paid ${formatDate(p.paidDate)}` : p.dueDate ? `Due ${formatDate(p.dueDate)}` : 'No due date' }}
                   </p>
                 </div>
                 <StatusPill v-bind="paymentTone(p)" />
-                <span class="w-28 text-right text-sm font-semibold tabular-nums">{{ money(p.amount) }}</span>
-                <div class="row-actions flex items-center justify-end gap-1 sm:w-64">
-                  <Button v-if="p.status !== 'paid'" size="sm" variant="ghost" :disabled="payBusy === `paid${p.id}`" @click="markPaid(p)">
+                <span class="money w-28 text-right text-sm font-semibold">{{ money(p.amount) }}</span>
+                <div class="row-actions flex items-center justify-end gap-1.5 sm:w-64">
+                  <Button v-if="p.status !== 'paid'" size="xs" :variant="p.overdue ? 'destructive' : 'default'" :disabled="payBusy === `paid${p.id}`" @click="markPaid(p)">
                     <CircleCheck />Mark paid
                   </Button>
-                  <Button size="sm" variant="ghost" :disabled="payBusy === `inv${p.id}`" @click="invoice(p)">
-                    <FileText />{{ p.invoiceId ? 'Open invoice' : 'Invoice' }}
+                  <Button size="xs" variant="outline" :disabled="payBusy === `inv${p.id}`" @click="invoice(p)">
+                    <FileText />{{ p.invoiceId ? 'Invoice' : 'Bill' }}
                   </Button>
                   <DropdownMenu>
                     <DropdownMenuTrigger as-child>
-                      <Button variant="ghost" size="icon-sm" :aria-label="`More actions for ${p.label}`">
+                      <Button variant="ghost" size="icon-xs" :aria-label="`More actions for ${p.label}`">
                         <Ellipsis />
                       </Button>
                     </DropdownMenuTrigger>
@@ -267,24 +284,28 @@ async function billTime() {
                 </div>
               </li>
             </ul>
-            <button v-if="unscheduled > 0 && project.payments.length" type="button" class="w-full border-t px-4 py-2.5 text-left text-[13px] text-muted-foreground hover:bg-hover" @click="openPayment(null)">
-              {{ money(unscheduled) }} of the project price isn't scheduled yet. <span class="link">Add a payment</span>
+            <button v-if="unscheduled > 0 && project.payments.length" type="button" class="w-full border-t px-5 py-3 text-left text-xs text-muted-foreground transition-colors hover:bg-hover cursor-pointer" @click="openPayment(null)">
+              {{ money(unscheduled) }} of the project price isn't scheduled yet. <span class="link font-semibold">Add a payment</span>
             </button>
           </section>
 
           <!-- Time tracking (hourly projects) -->
           <section v-if="project.pricingType === 'hourly'" class="card overflow-hidden" aria-labelledby="time-h">
-            <div class="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-2.5">
-              <h2 id="time-h" class="font-semibold">
-                Time
-                <span class="ml-1 text-sm font-normal text-muted-foreground tabular-nums">{{ hours(project.totals.hoursLogged) }} logged · {{ hours(project.totals.unbilledHours) }} unbilled</span>
-              </h2>
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-4">
+              <div>
+                <h2 id="time-h" class="font-display text-base font-bold tracking-[-0.02em]">
+                  Time log
+                </h2>
+                <p class="mt-0.5 text-xs text-muted-foreground tabular-nums">
+                  {{ hours(project.totals.hoursLogged) }} logged · {{ hours(project.totals.unbilledHours) }} unbilled
+                </p>
+              </div>
               <Button v-if="project.totals.unbilledHours > 0" size="sm" :disabled="busy === 'bill'" @click="billTime">
-                Bill unbilled time ({{ money(project.totals.unbilledAmount) }})
+                Bill unbilled ({{ money(project.totals.unbilledAmount) }})
               </Button>
             </div>
 
-            <form class="grid gap-3 border-b bg-muted/30 px-4 py-3" novalidate @submit.prevent="logTime">
+            <form class="grid gap-3 border-b bg-muted/35 px-5 py-4" novalidate @submit.prevent="logTime">
               <div class="flex flex-wrap items-end gap-3">
                 <Field v-slot="f" label="Date" :error="errors.date">
                   <Input :id="f.id" v-model="entry.date" type="date" :placeholder="today" class="w-40" />
@@ -298,14 +319,14 @@ async function billTime() {
                       v-for="c in CHIPS"
                       :key="c"
                       type="button"
-                      class="h-9 min-w-11 rounded-md border px-3 text-sm tabular-nums transition-colors pointer-coarse:h-11"
-                      :class="!entry.custom && entry.hours === c ? 'border-foreground bg-primary text-primary-foreground' : 'bg-card hover:bg-accent'"
+                      class="h-10 min-w-12 rounded-full border px-3.5 font-mono text-sm font-medium tabular-nums transition-all cursor-pointer pointer-coarse:h-11"
+                      :class="!entry.custom && entry.hours === c ? 'border-foreground bg-foreground text-background shadow-xs' : 'bg-card hover:bg-accent'"
                       :aria-pressed="!entry.custom && entry.hours === c"
                       @click="entry.hours = c; entry.custom = ''"
                     >
-                      {{ c }}
+                      {{ c }}h
                     </button>
-                    <Input v-model="entry.custom" type="number" step="0.25" min="0" max="24" inputmode="decimal" placeholder="Other" aria-label="Custom hours" class="w-20" />
+                    <Input v-model="entry.custom" type="number" step="0.25" min="0" max="24" inputmode="decimal" placeholder="Other" aria-label="Custom hours" class="w-24" />
                   </div>
                 </fieldset>
               </div>
@@ -315,28 +336,28 @@ async function billTime() {
                   <Clock />Log
                 </Button>
               </div>
-              <p v-if="errors.hours" class="text-[13px] text-overdue">
+              <p v-if="errors.hours" class="text-xs font-medium text-overdue">
                 {{ errors.hours }}
               </p>
             </form>
 
             <ul v-if="project.timeEntries.length" class="divide-y">
-              <li v-for="t in project.timeEntries" :key="t.id" class="flex items-center gap-3 px-4 py-2" :class="{ 'text-muted-foreground': t.paymentId }">
-                <span class="w-24 shrink-0 text-[13px] text-muted-foreground">{{ formatDate(t.date, { year: false, weekday: true }) }}</span>
+              <li v-for="t in project.timeEntries" :key="t.id" class="flex items-center gap-3 px-5 py-3" :class="{ 'text-muted-foreground': t.paymentId }">
+                <span class="w-24 shrink-0 text-xs text-muted-foreground">{{ formatDate(t.date, { year: false, weekday: true }) }}</span>
                 <span class="min-w-0 flex-1 truncate text-sm">{{ t.description || '—' }}</span>
-                <span class="text-sm font-medium tabular-nums">{{ hours(t.hours) }}</span>
+                <span class="money text-sm font-semibold">{{ hours(t.hours) }}</span>
                 <span v-if="t.paymentId" class="flex size-8 items-center justify-center" title="Billed, locked">
                   <Lock class="size-3.5" aria-label="Billed" />
                 </span>
-                <Button v-else variant="ghost" size="icon-sm" class="row-actions" :aria-label="`Delete ${hours(t.hours)} entry`" @click="deleteEntry(t)">
+                <Button v-else variant="ghost" size="icon-xs" class="row-actions" :aria-label="`Delete ${hours(t.hours)} entry`" @click="deleteEntry(t)">
                   <Trash2 />
                 </Button>
               </li>
             </ul>
-            <p v-else class="px-4 py-6 text-sm text-muted-foreground">
+            <p v-else class="px-5 py-6 text-sm text-muted-foreground">
               No time logged yet. Pick the hours above and press Log.
             </p>
-            <p v-if="unbilled.length && project.timeEntries.length > unbilled.length" class="border-t px-4 py-2 text-[13px] text-muted-foreground">
+            <p v-if="unbilled.length && project.timeEntries.length > unbilled.length" class="border-t px-5 py-2.5 text-xs text-muted-foreground">
               Locked entries are already billed.
             </p>
           </section>
@@ -345,25 +366,27 @@ async function billTime() {
         <!-- Invoices -->
         <aside class="grid content-start gap-6">
           <section class="card overflow-hidden" aria-labelledby="inv-h">
-            <h2 id="inv-h" class="border-b px-4 py-2.5 font-semibold">
-              Invoices
-            </h2>
+            <div class="border-b px-5 py-4">
+              <h2 id="inv-h" class="font-display text-base font-bold tracking-[-0.02em]">
+                Invoices
+              </h2>
+            </div>
             <ul v-if="project.invoices.length" class="divide-y">
               <li v-for="i in project.invoices" :key="i.id">
-                <RouterLink :to="`/invoices/${i.id}`" class="flex items-center gap-3 px-4 py-2.5 hover:bg-hover" :class="i.overdue && 'bg-overdue/5'">
+                <RouterLink :to="`/invoices/${i.id}`" class="flex items-center gap-3 px-5 py-3.5 transition-colors hover:bg-hover" :class="i.overdue && 'bg-overdue-soft/45'">
                   <span class="min-w-0 flex-1">
-                    <span class="block font-mono text-[13px]">{{ i.invoiceNumber }}</span>
-                    <span class="block text-[13px] text-muted-foreground">{{ formatDate(i.issueDate) }}</span>
+                    <span class="block font-mono text-[13px] font-semibold text-primary">{{ i.invoiceNumber }}</span>
+                    <span class="block text-xs text-muted-foreground">{{ formatDate(i.issueDate) }}</span>
                   </span>
                   <span class="text-right">
-                    <span class="block text-sm font-medium tabular-nums">{{ money(i.total) }}</span>
-                    <StatusPill v-bind="invoiceTone(i)" class="mt-0.5" />
+                    <span class="money block text-sm font-semibold">{{ money(i.total) }}</span>
+                    <StatusPill v-bind="invoiceTone(i)" class="mt-1" />
                   </span>
                 </RouterLink>
               </li>
             </ul>
-            <p v-else class="px-4 py-6 text-sm text-muted-foreground">
-              No invoices yet. Use <strong class="font-medium text-foreground">Invoice</strong> on a payment to create one.
+            <p v-else class="px-5 py-6 text-sm text-muted-foreground">
+              No invoices yet. Use <strong class="font-semibold text-foreground">Bill</strong> on a payment to create one.
             </p>
           </section>
         </aside>

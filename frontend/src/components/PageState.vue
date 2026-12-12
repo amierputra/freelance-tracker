@@ -24,15 +24,15 @@ defineEmits<{ retry: [] }>()
       Try again
     </Button>
   </EmptyState>
-  <div v-else class="grid gap-4" aria-busy="true" aria-label="Loading">
-    <Skeleton class="h-8 w-56" />
-    <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      <Skeleton v-for="i in 4" :key="i" class="h-20 rounded-xl" />
-    </div>
-    <div class="card divide-y">
-      <div v-for="i in rows ?? 5" :key="i" class="flex h-10 items-center gap-4 px-4">
-        <Skeleton class="h-3.5 w-1/3" />
-        <Skeleton class="ml-auto h-3.5 w-20" />
+  <div v-else class="grid gap-5" aria-busy="true" aria-label="Loading">
+    <Skeleton class="h-9 w-64 rounded-full" />
+    <div class="grid gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(20rem,0.95fr)]">
+      <div class="grid gap-3">
+        <Skeleton v-for="i in rows ?? 4" :key="i" class="h-20 rounded-[18px]" />
+      </div>
+      <div class="grid content-start gap-4">
+        <Skeleton class="h-48 rounded-[22px]" />
+        <Skeleton class="h-44 rounded-[20px]" />
       </div>
     </div>
   </div>

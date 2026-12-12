@@ -46,11 +46,11 @@ async function submit() {
       <Field v-slot="f" label="Business name" optional hint="Printed on your invoices. You can change it later." :error="errors.businessName">
         <Input :id="f.id" v-model="form.businessName" autocomplete="organization" :aria-describedby="f.describedby" />
       </Field>
-      <Button type="submit" class="mt-2 h-10" :disabled="busy === 'signup'">
+      <Button type="submit" size="lg" class="mt-2" :disabled="busy === 'signup'">
         {{ busy === 'signup' ? 'Creating account…' : 'Create account' }}
       </Button>
     </form>
-    <p class="mt-6 text-sm text-muted-foreground">
+    <p class="mt-6 text-center text-sm text-muted-foreground">
       Already have an account? <RouterLink to="/login" class="link font-medium">
         Sign in
       </RouterLink>
