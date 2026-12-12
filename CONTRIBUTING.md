@@ -79,4 +79,4 @@ on the next server start.
 - Never commit `.env` files, passwords, keys or tokens.
 - Every query on user data filters by `user_id`. A user must never see or
   touch another user's rows. Add a test when you add a new endpoint.
-- Deploy only from `main`, after the merge (see "Production" in `README.md`).
+- Deploy only from `main`, after the merge. Pushing to `main` runs the checks, then deploys (see "Production" in `README.md`).

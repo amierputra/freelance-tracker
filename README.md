@@ -67,13 +67,22 @@ npm run lint && npm test && npm run build
 
 ## Production
 
-```bash
-cd frontend && npm ci && npm run build
-cd ../backend && go build -o bin/server ./cmd/server
-DATABASE_URL=... COOKIE_SECURE=true STATIC_DIR=../frontend/dist ./bin/server
-```
+Pushing to `main` deploys. `.github/workflows/deploy.yml` runs the checks (gofmt, vet, tests, frontend lint/test/build), then SSHes to the server as `deploy`. The key is locked to `deploy/deploy.sh`, which pulls `main`, builds a Docker image tagged with the git SHA, starts it, checks `/api/health` and rolls back to the previous image if that fails. The app runs its own migrations on start and they are not rolled back, so keep them backward compatible. The workflow finishes by checking `https://tracker.amierputra.com/api/health`.
 
-The single binary serves both the API and the built app. It writes nothing to disk, because invoice PDFs are made on request.
+The container listens on `127.0.0.1:8102`; host nginx (`deploy/nginx-freelance-tracker.conf`) proxies `tracker.amierputra.com` to it. Env vars are in `.env.example`.
+
+### One-time server setup
+
+1. DNS: an `A` record for `tracker.amierputra.com` pointing at the server.
+2. Clone the repo to `/srv/apps/freelance-tracker`, owned by (or writable by) the `deploy` user.
+3. Create `/srv/apps/freelance-tracker/.env` from `.env.example` with real values, then `chmod 600 .env`.
+4. Postgres: create a database and a user for the app, and put the DSN in `DATABASE_URL`. The container must be able to reach it.
+5. Docker network: `docker network create backend` (skip if it already exists).
+6. nginx: `ln -s /srv/apps/freelance-tracker/deploy/nginx-freelance-tracker.conf /etc/nginx/sites-enabled/freelance-tracker`, then `nginx -t && systemctl reload nginx` and `certbot --nginx -d tracker.amierputra.com`.
+7. In `~deploy/.ssh/authorized_keys`, add the CI public key locked to the script:
+   `command="/srv/apps/freelance-tracker/deploy/deploy.sh",no-port-forwarding,no-X11-forwarding,no-agent-forwarding,no-pty ssh-ed25519 AAAA... ci`
+8. GitHub repo secrets: `VPS_SSH_KEY` (the private key) and `VPS_KNOWN_HOSTS` (output of `ssh-keyscan tracker.amierputra.com`).
+9. First deploy: run `/srv/apps/freelance-tracker/deploy/deploy.sh` once by hand, or use "Run workflow" in the Actions tab.
 
 ## Contributing
 
