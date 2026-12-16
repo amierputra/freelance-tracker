@@ -29,6 +29,9 @@ for _ in $(seq 1 30); do
   if curl -fsS "http://127.0.0.1:$HOST_PORT/api/health" >/dev/null 2>&1; then
     docker tag "freelance-tracker:$APP_IMAGE_TAG" freelance-tracker:latest
     echo "==> Deployed freelance-tracker:$APP_IMAGE_TAG"
+    # Dangling images + old build cache only; no -a/--volumes so the previous tag stays as rollback target.
+    docker image prune -f >/dev/null || true
+    docker builder prune -f --filter until=72h >/dev/null || true
     exit 0
   fi
   sleep 2
